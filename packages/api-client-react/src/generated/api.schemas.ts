@@ -140,13 +140,13 @@ export type LeadContactResultado = typeof LeadContactResultado[keyof typeof Lead
 
 
 export const LeadContactResultado = {
-  N??o_respondeu: 'N??o respondeu',
+  Não_respondeu: 'Não respondeu',
   Interessado: 'Interessado',
-  Pediu_mais_informa????es: 'Pediu mais informa????es',
+  Pediu_mais_informações: 'Pediu mais informações',
   Pediu_para_contactar_depois: 'Pediu para contactar depois',
-  N??o_tem_interesse: 'N??o tem interesse',
+  Não_tem_interesse: 'Não tem interesse',
   Converteu: 'Converteu',
-  N??mero_inv??lido: 'N??mero inv??lido',
+  Número_inv??lido: 'Número inv??lido',
 } as const;
 
 export interface LeadContact {
@@ -175,23 +175,23 @@ export type LeadContactInputResultado = typeof LeadContactInputResultado[keyof t
 
 
 export const LeadContactInputResultado = {
-  N??o_respondeu: 'N??o respondeu',
+  Não_respondeu: 'Não respondeu',
   Interessado: 'Interessado',
-  Pediu_mais_informa????es: 'Pediu mais informa????es',
+  Pediu_mais_informações: 'Pediu mais informações',
   Pediu_para_contactar_depois: 'Pediu para contactar depois',
-  N??o_tem_interesse: 'N??o tem interesse',
+  Não_tem_interesse: 'Não tem interesse',
   Converteu: 'Converteu',
-  N??mero_inv??lido: 'N??mero inv??lido',
+  Número_inv??lido: 'Número inv??lido',
 } as const;
 
 export type LeadContactInputProximoPasso = typeof LeadContactInputProximoPasso[keyof typeof LeadContactInputProximoPasso];
 
 
 export const LeadContactInputProximoPasso = {
-  Contactar_amanh??: 'Contactar amanh??',
+  Contactar_amanhã: 'Contactar amanhã',
   Contactar_em_3_dias: 'Contactar em 3 dias',
   Contactar_em_7_dias: 'Contactar em 7 dias',
-  Sem_pr??ximo_contacto: 'Sem pr??ximo contacto',
+  Sem_próximo_contacto: 'Sem próximo contacto',
   Agendar_visita: 'Agendar visita',
 } as const;
 
