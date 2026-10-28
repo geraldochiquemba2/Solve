@@ -2,7 +2,7 @@ services:
   - type: web
     name: solve-crm-api
     runtime: docker
-    branch: prod
+    branch: main
     dockerfilePath: ./Dockerfile
     envVars:
       # BD no Supabase (projeto do CRM). Usar o POOLER (porta 6543, transaction
