@@ -146,7 +146,7 @@ export const LeadContactResultado = {
   Pediu_para_contactar_depois: 'Pediu para contactar depois',
   Não_tem_interesse: 'Não tem interesse',
   Converteu: 'Converteu',
-  Número_inv??lido: 'Número inv??lido',
+  Número_inválido: 'Número inválido',
 } as const;
 
 export interface LeadContact {
@@ -181,7 +181,7 @@ export const LeadContactInputResultado = {
   Pediu_para_contactar_depois: 'Pediu para contactar depois',
   Não_tem_interesse: 'Não tem interesse',
   Converteu: 'Converteu',
-  Número_inv??lido: 'Número inv??lido',
+  Número_inválido: 'Número inválido',
 } as const;
 
 export type LeadContactInputProximoPasso = typeof LeadContactInputProximoPasso[keyof typeof LeadContactInputProximoPasso];
