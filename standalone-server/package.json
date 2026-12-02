@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "test": "node --test --test-reporter=tap \"tests/*.test.mjs\""
+    "test": "node --test --test-reporter=tap tests/modules.test.mjs tests/security.test.mjs tests/studio.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
