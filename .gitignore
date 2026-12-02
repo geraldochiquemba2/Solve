@@ -60,3 +60,10 @@ test-ekwanza.py
 # Supabase CLI local / binaries
 supabase/.temp/
 tools/
+conta
+*.pem
+*.key
+*.p12
+*.pfx
+.env.local
+.env.*.local

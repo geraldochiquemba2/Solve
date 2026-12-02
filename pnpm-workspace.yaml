@@ -175,7 +175,14 @@ overrides:
   esbuild: "0.27.3"
   # qs < 6.16.0 é vulnerável (CVE-2026-82562, CVE-2026-82417); chega por
   # transitividade via express/body-parser, por isso é forçado da raiz.
-  qs: "6.16.0"
+  qs: "6.16.1"
+  proxy-addr: "2.0.8"
+  body-parser: "2.4.0"
+  ws: "8.23.0"
+
+auditConfig:
+  ignoreGhsas:
+    - GHSA-mrhx-c7xc-m3w5 # zod<4.6.6 DoS; zod v4 upgrade is breaking for drizzle-zod/zod3 schemas, tracked separately
 
 allowBuilds:
   core-js: true

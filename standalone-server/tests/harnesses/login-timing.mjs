@@ -75,16 +75,19 @@ const REAL_USER = {
 };
 
 function buildLogin(pool) {
+  const isPlainObject = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+  const asTrimmedString = (v, max = 255) => { if (v === null || v === undefined) return ""; const s = String(v).trim(); return s.length > max ? s.slice(0, max) : s; };
   return new Function(
     "bcrypt", "crypto", "pool", "jwt", "JWT_SECRET", "JWT_EXPIRES_IN", "SALT_ROUNDS",
     "res_cookie", "getSessionEpoch", "res_cookie_csrf", "CSRF_COOKIE", "csrfCookieOptions",
-    "issueCsrfToken",
+    "issueCsrfToken", "isPlainObject", "asTrimmedString",
     `${dummyBlock}\nreturn (${loginArrow});`
   )(
     bcryptMock, crypto, pool,
     { sign: () => "jwt-assinado" },
     JWT_SECRET, "24h", SALT_ROUNDS,
-    () => {}, async () => "", () => {}, "csrf", () => ({}), () => "csrf-token"
+    () => {}, async () => "", () => {}, "csrf", () => ({}), () => "csrf-token",
+    isPlainObject, asTrimmedString
   );
 }
 
@@ -162,11 +165,13 @@ await check("o caminho de conta inexistente chama mesmo o bcrypt (comparação/h
     async compare() { calls++; await sleep(1); return false; },
     async hash() { calls++; await sleep(1); return "h"; },
   };
+  const isPlainObject = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+  const asTrimmedString = (v, max = 255) => { if (v === null || v === undefined) return ""; const s = String(v).trim(); return s.length > max ? s.slice(0, max) : s; };
   const h = new Function("bcrypt", "crypto", "pool", "jwt", "JWT_SECRET", "JWT_EXPIRES_IN", "SALT_ROUNDS",
-    "res_cookie", "getSessionEpoch", "res_cookie_csrf", "CSRF_COOKIE", "csrfCookieOptions", "issueCsrfToken",
+    "res_cookie", "getSessionEpoch", "res_cookie_csrf", "CSRF_COOKIE", "csrfCookieOptions", "issueCsrfToken", "isPlainObject", "asTrimmedString",
     `${dummyBlock}\nreturn (${loginArrow});`)(
       spy, crypto, makePool(null), { sign: () => "t" }, JWT_SECRET, "24h", SALT_ROUNDS,
-      () => {}, async () => "", () => {}, "csrf", () => ({}), () => "c"
+      () => {}, async () => "", () => {}, "csrf", () => ({}), () => "c", isPlainObject, asTrimmedString
     );
   await call(h, { body: { email: "ninguem@solve.ao", password: "x" } });
   assert(calls >= 1, `bcrypt nunca foi chamado (${calls})`);

@@ -138,6 +138,15 @@ function parseCookies(req) {
 // JWT_SECRET para que um subdomínio irmão não consiga injetar o cookie e
 // montar o ataque de "cookie injection" do double-submit puro.
 const CSRF_COOKIE = "csrf";
+function pickFields(obj, allowed) {
+  const src = obj && typeof obj === 'object' && !Array.isArray(obj) ? obj : {};
+  const out = {};
+  for (const k of allowed) if (Object.prototype.hasOwnProperty.call(src, k)) out[k] = src[k];
+  return out;
+}
+function isPlainObject(v){ return !!v && typeof v==='object' && !Array.isArray(v); }
+function asTrimmedString(v,max=255){ if(v===null||v===undefined) return ''; const s=String(v).trim(); return s.length>max?s.slice(0,max):s; }
+
 const CSRF_HEADER = "x-csrf-token";
 const CSRF_MAX_AGE = 24 * 60 * 60 * 1000;
 
@@ -448,6 +457,7 @@ function studentLookupLimit() {
 // com password errada" demorava um bcrypt — a diferença denunciava que emails
 // estão registados. A primeira chamada paga a geração do dummy, que só torna a
 // resposta mais lenta (o sentido seguro).
+
 let _dummyHashPromise = null;
 function dummyPasswordHash() {
   if (!_dummyHashPromise) {
@@ -535,7 +545,7 @@ app.get("/healthz", (_req, res) => {
 });
 
 // Diagnóstico TEMPORÁRIO (remover após whitelist): IP público de saída do Render.
-app.get("/api/v1/debug/egress-ip", requireAuth, async (_req, res) => {
+app.get("/api/v1/debug/egress-ip", rateLimit(10), requireAuth, requireAdmin, async (_req, res) => {
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 10000);
@@ -913,7 +923,9 @@ app.get("/api/v1/settings", requireAuth, requireManager, async (req, res) => {
 
 app.put("/api/v1/settings", rateLimit(40), requireAuth, requireManager, async (req, res) => {
   try {
-    const settings = req.body?.settings || req.body || {};
+    const raw = req.body?.settings ?? req.body;
+    if (!isPlainObject(raw)) return res.status(400).json({ error: "Dados inv?lidos" });
+    const settings = raw;
     for (const [key, value] of Object.entries(settings)) {
       if (key.startsWith("password_reset_")) continue;
       // Segredo vazio = manter o guardado (nunca apagar por omissão)
@@ -999,9 +1011,12 @@ app.post("/api/v1/auth/login", rateLimit(20), async (req, res) => {
       console.error("[AUTH LOGIN] JWT_SECRET em falta no ambiente");
       return res.status(500).json({ error: "Servidor sem JWT_SECRET configurado. Ver docs/tecnica/10-SEGURANCA.md" });
     }
-    const { email, phone, password } = req.body;
-    if (!password || (!email && !phone)) {
-      return res.status(400).json({ error: "Dados inválidos" });
+    if (!isPlainObject(req.body)) return res.status(400).json({ error: "Dados inv?lidos" });
+    const email = asTrimmedString(req.body.email, 255).toLowerCase();
+    const phone = asTrimmedString(req.body.phone, 30);
+    const password = typeof req.body.password === 'string' ? req.body.password : '';
+    if (!password || password.length > 200 || (!email && !phone)) {
+      return res.status(400).json({ error: "Dados inv?lidos" });
     }
 
     let user;
@@ -1070,12 +1085,20 @@ app.post("/api/v1/auth/register", rateLimit(20), async (req, res) => {
       console.error("[AUTH REGISTER] JWT_SECRET em falta no ambiente");
       return res.status(500).json({ error: "Servidor sem JWT_SECRET configurado. Ver docs/tecnica/10-SEGURANCA.md" });
     }
-    const { name, email, password, role, phone } = req.body;
+    if (!isPlainObject(req.body)) return res.status(400).json({ error: "Dados inv?lidos" });
+    const name = asTrimmedString(req.body.name, 120);
+    const email = asTrimmedString(req.body.email, 255).toLowerCase();
+    const password = typeof req.body.password === 'string' ? req.body.password : '';
+    const role = asTrimmedString(req.body.role, 30).toLowerCase();
+    const phone = asTrimmedString(req.body.phone, 30);
     if (!name || !email || !password) {
-      return res.status(400).json({ error: "Nome, email e password são obrigatórios" });
+      return res.status(400).json({ error: "Nome, email e password s?o obrigat?rios" });
     }
-    if (String(password).length < 8) {
-      return res.status(400).json({ error: "Password deve ter pelo menos 8 caracteres" });
+    if (password.length < 8 || password.length > 200) {
+      return res.status(400).json({ error: "Password deve ter entre 8 e 200 caracteres" });
+    }
+    if (!/^[^s@]+@[^s@]+.[^s@]+$/.test(email)) {
+      return res.status(400).json({ error: "Email inv?lido" });
     }
     // SEGURANÇA: auto-registo público nunca cria administrador/gestor.
     const PUBLIC_ROLES = ["comercial", "financeiro", "operacional"];
@@ -1168,11 +1191,12 @@ function hashResetToken(token) {
 
 app.post("/api/v1/auth/reset-password", rateLimit(20), async (req, res) => {
   try {
-    const { token, password } = req.body;
-    if (!token || !password) return res.status(400).json({ error: "Token e password são obrigatórios" });
-    // VULN-17: password mínima também no reset.
-    if (String(password).length < 8) {
-      return res.status(400).json({ error: "Password deve ter pelo menos 8 caracteres" });
+    if (!isPlainObject(req.body)) return res.status(400).json({ error: "Dados inv?lidos" });
+    const token = asTrimmedString(req.body.token, 512);
+    const password = typeof req.body.password === 'string' ? req.body.password : '';
+    if (!token || !password) return res.status(400).json({ error: "Token e password s?o obrigat?rios" });
+    if (password.length < 8 || password.length > 200) {
+      return res.status(400).json({ error: "Password deve ter entre 8 e 200 caracteres" });
     }
 
     const presented = hashResetToken(token);
@@ -4855,11 +4879,10 @@ app.use((req, res) => {
 });
 // eslint-disable-next-line no-unused-vars
 app.use((err, _req, res, _next) => {
-  const msg = err?.type === "entity.parse.failed" ? "Pedido inválido (JSON malformado)" : "Erro interno. Tente de novo.";
-  const status = err?.type === "entity.parse.failed" ? 400 : (err?.status || 500);
-  try {
-    console.error("[UNHANDLED]", err?.message || err);
-  } catch {}
+  const parseErr = err?.type === "entity.parse.failed";
+  const status = parseErr ? 400 : (Number(err?.status) >= 400 && Number(err.status) < 600 ? Number(err.status) : 500);
+  const msg = parseErr ? "Pedido inv?lido (JSON malformado)" : "Erro interno. Tente de novo.";
+  try { console.error("[UNHANDLED]", { message: err?.message, type: err?.type, status }); } catch {}
   if (!res.headersSent) res.status(status).json({ error: msg });
 });
 

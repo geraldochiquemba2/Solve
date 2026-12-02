@@ -209,10 +209,11 @@ check("x-powered-by é desligado", () => {
   assert(/app\.disable\("x-powered-by"\)/.test(code), "x-powered-by activo");
 });
 
-check("as rotas de debug sensíveis exigem autenticação", () => {
-  const debug = [...code.matchAll(/app\.(get|post)\("(\/api\/v1\/debug[^"]*|[^"]*debug[^"]*)"([^)]*)\)/g)];
+check("as rotas de debug sensiveis exigem autenticacao e controlo de acesso", () => {
+  const debug = [...code.matchAll(/app\.(get|post)\(\s*"(\/api\/v1\/debug[^"]*|[^"]*debug[^"]*)"([\s\S]*?)async\s*\(/g)];
   for (const [, met, rota, resto] of debug) {
     assert(/requireAuth/.test(resto), `rota de debug sem auth: ${rota}`);
+    assert(/requireAdmin|requireManager|requireRole/.test(resto), `rota de debug sem RBAC: ${rota}`);
   }
 });
 
