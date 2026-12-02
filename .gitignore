@@ -67,3 +67,14 @@ conta
 *.pfx
 .env.local
 .env.*.local
+.agents/
+.claude/
+.impeccable/
+AGENTS.md
+CLAUDE.md
+.cursorrules
+.github/copilot-instructions.md
+.aider*
+.windsurf/
+.cursor/
+.opencode/
