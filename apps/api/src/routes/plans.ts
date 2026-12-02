@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { db } from "@workspace/db";
 import { plansTable, subscriptionsTable } from "@workspace/db/schema";
-import { eq, desc, sql } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 import { authenticate, authorize } from "../middlewares/auth";
 import { validate } from "../middlewares/validate";
 import { AppError } from "../middlewares/error";
@@ -21,7 +21,7 @@ const planSchema = z.object({
 const planUpdateSchema = planSchema.partial();
 
 // List all plans
-router.get("/plans", authenticate, async (req, res, next) => {
+router.get("/plans", authenticate, async (_req, res, next) => {
   try {
     const plans = await db.query.plansTable.findMany({
       orderBy: [desc(plansTable.createdAt)],

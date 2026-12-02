@@ -73,5 +73,5 @@ SUPABASE_URL=https://fslrkrhuatzfqxbzilnd.supabase.co SUPABASE_SERVICE_KEY=... \
 2. **Webhook > polling.** O É-kwanza/WiPay já confirmam em tempo real; o polling
    é só rede de segurança.
 3. **Segredos fora do git.** `.env*` ignorado; `.env.example` só com chaves.
-4. **Backup regular** — `scripts/backup-neon.mjs` serve de base (adaptar URL);
+4. **Backup regular** — `pnpm --filter @workspace/scripts run backup-db` serve de base (adaptar URL);
    o Supabase free não tem backups descarregáveis.

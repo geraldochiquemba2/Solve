@@ -1,5 +1,7 @@
 # Arquitetura do Repositório — Módulo 0
 
+> **Arquivo (2026-11-25):** movido de `docs/REPOSITORY_ARCHITECTURE.md` para `docs/archive/`. Substituído por [`../architecture.md`](../architecture.md) como documento canónico.
+
 **Data:** 2026-10-30  
 **Repositório:** `Solve/`  
 **Objetivo:** descrever o que existe e como está ligado, sem propor alterações de código.
@@ -287,7 +289,7 @@ Não há passo de migração no Dockerfile/render.yaml; o standalone aplica DDL 
 
 - Duas implementações do backend, com código e testes separados; risco elevado de divergência.
 - `apps/api` não é incluída na imagem Docker; o deploy usa apenas `standalone-server`.
-- `docs/repository-structure.md` está desatualizado (316 vs 346 ficheiros; árvores antigas).
+- `docs/archive/repository-structure.md` está desatualizado (316 vs 346 ficheiros; árvores antigas).
 - `docs/architecture.md` e parte de `docs/tecnica/*` mantêm referências históricas a OVG/catraca que já não correspondem ao runtime.
 - Não existe script `lint` nem CI do projeto.
 - Não existe script de teste na raiz; os testes são executados por workspace.
@@ -309,8 +311,8 @@ Não há passo de migração no Dockerfile/render.yaml; o standalone aplica DDL 
 - `packages/db/package.json`, `packages/db/src/index.ts`, `packages/db/src/schema/index.ts`, `packages/db/drizzle/0000–0008`.
 - `packages/api-spec`, `packages/api-zod`, `packages/api-client-react`.
 - `standalone-server/package.json`, `standalone-server/package-lock.json`, `standalone-server/index.js`, `standalone-server/portal.js`, `standalone-server/whatsapp.js`, `standalone-server/automation.js`, `standalone-server/studio-integration.js`, `standalone-server/public/*`, `standalone-server/tests/*`.
-- `docs/architecture.md`, `docs/repository-structure.md`, `docs/database.md`, `docs/workflows.md`, `docs/tecnica/ARQUITETURA.md`, `docs/tecnica/00-VISAO-GERAL.md`, `docs/tecnica/06-DEPLOY-OPERACAO.md`, `docs/tecnica/10-SEGURANCA.md`, `docs/tecnica/RUNBOOK.md`.
-- `PRODUCTION_READINESS_AUDIT.md`, `REPOSITORY_CLEANUP_REPORT.md`, `REPOSITORY_FILE_CLASSIFICATION.md`.
+- `docs/architecture.md`, `docs/archive/repository-structure.md`, `docs/database.md`, `docs/workflows.md`, `docs/tecnica/ARQUITETURA.md`, `docs/tecnica/00-VISAO-GERAL.md`, `docs/tecnica/06-DEPLOY-OPERACAO.md`, `docs/tecnica/10-SEGURANCA.md`, `docs/tecnica/RUNBOOK.md`.
+- `docs/archive/PRODUCTION_READINESS_AUDIT.md`, `docs/archive/REPOSITORY_CLEANUP_REPORT.md`, `docs/archive/REPOSITORY_FILE_CLASSIFICATION.md`.
 
 ## 13. Conclusão
 

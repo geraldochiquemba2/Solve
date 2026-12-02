@@ -24,7 +24,7 @@ const automationSchema = z.object({
 
 const automationUpdateSchema = automationSchema.partial();
 
-router.get("/automations", authenticate, async (req, res, next) => {
+router.get("/automations", authenticate, async (_req, res, next) => {
   try {
     const automations = await db.query.automationsTable.findMany({
       orderBy: [desc(automationsTable.createdAt)],

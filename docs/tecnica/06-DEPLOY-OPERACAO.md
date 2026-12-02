@@ -22,7 +22,7 @@ Prioridade: **env > tabela `settings`** (editável em Integrações/Definições
 ### Arquitectura
 ```
 Landing Fit90 ──POST──▶ Supabase (fit90_leads) ──Edge Function──▶ CRM API (POST /api/v1/leads)
-     (JS client)              (tabela local)          (push-lead-to-crm)         (Neon Postgres)
+     (JS client)              (tabela local)          (push-lead-to-crm)         (Supabase Postgres)
 ```
 
 A landing Fit 90 só comunica com a **Supabase**; a tabela `fit90_leads` guarda
@@ -88,7 +88,7 @@ directa, marcando `pushed=true`. Se a chave de serviço faltar, o varrimento fic
 desligado — o arranque mostra `SUPABASE=varrimento OFF` no log `[boot]`.
 
 ## Jobs (dentro do servidor)
-Expiração 5min, auto-sync É-kwanza 5min (quota Neon), OVG 30min,
+Expiração 30min, auto-sync É-kwanza 15min, OVG 30min,
 keep-alive 10min, SSE acessos 10–15s (só com clientes ligados), varrimento Fit90
 15min (`FIT90_SYNC_INTERVAL_MS`, requer `SUPABASE_SERVICE_KEY`).
 Frontend: dashboards/listas 5min, pagamentos 2min, catraca 1min, notificações 30s,

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "@workspace/db";
-import { customersTable, subscriptionsTable, paymentsTable, plansTable } from "@workspace/db/schema";
+import { customersTable, subscriptionsTable, paymentsTable } from "@workspace/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { authenticate, authorize } from "../middlewares/auth";
 import { validate } from "../middlewares/validate";

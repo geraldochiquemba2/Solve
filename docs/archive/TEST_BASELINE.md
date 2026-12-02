@@ -1,5 +1,7 @@
 # Baseline de Testes — Módulo 0
 
+> **Arquivo (2026-11-25):** movido de `docs/TEST_BASELINE.md` para `docs/archive/`. Valores antigos; não representam o estado actual. Consultar [`../AUDIT_REPORT.md`](../AUDIT_REPORT.md).
+
 **Data:** 2026-10-30  
 **Repositório:** `Solve/`  
 **Objetivo:** registar o comportamento atual dos testes, incluindo falhas, skips e causa do timeout.

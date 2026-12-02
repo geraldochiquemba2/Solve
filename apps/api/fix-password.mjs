@@ -1,5 +1,7 @@
-import { neon } from "@neondatabase/serverless";
+import pg from "pg";
 import bcrypt from "bcryptjs";
+
+const { Client } = pg;
 
 // SEGURANÇA Set/2026: sem segredos hardcoded. Uso pontual:
 //   CRM_DATABASE_URL=... ADMIN_EMAIL=... ADMIN_PASSWORD=... node fix-password.mjs
@@ -12,11 +14,17 @@ if (!DATABASE_URL || !ADMIN_PASSWORD) {
   process.exit(1);
 }
 
-const sql = neon(DATABASE_URL);
+const client = new Client({
+  connectionString: DATABASE_URL,
+  ssl: { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== "false" },
+});
 
 const hash = await bcrypt.hash(ADMIN_PASSWORD, 10);
 
-await sql`UPDATE users SET password_hash = ${hash} WHERE email = ${ADMIN_EMAIL}`;
+await client.connect();
+await client.query("UPDATE users SET password_hash = $1 WHERE email = $2", [hash, ADMIN_EMAIL]);
+await client.end();
+
 console.log(`Password atualizada para ${ADMIN_EMAIL}.`);
 
 process.exit(0);

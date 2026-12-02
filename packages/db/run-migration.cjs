@@ -17,7 +17,7 @@ const client = new Client({
 async function run() {
   try {
     await client.connect();
-    console.log('Connected to Neon DB');
+    console.log('Connected to database');
     const statements = sql.split(';').filter(s => s.trim().length > 0);
     for (let i = 0; i < statements.length; i++) {
       const stmt = statements[i].trim();

@@ -1,5 +1,7 @@
 # Baseline do Repositório — Módulo 0
 
+> **Arquivo (2026-11-25):** movido de `docs/BASELINE_REPORT.md` para `docs/archive/`. Valores antigos; não representam o estado actual. Consultar [`../AUDIT_REPORT.md`](../AUDIT_REPORT.md).
+
 **Data:** 2026-10-30  
 **Repositório:** `Solve/`  
 **Âmbito:** inventário, arquitetura, dependências, build, typecheck e testes.  
@@ -9,14 +11,14 @@
 
 - A raiz efetiva é `C:\Users\Lenovo pc\Desktop\CRM\Solve`.
 - O repositório tem 346 ficheiros versionados, branch `main`, sincronizada com `origin/main`.
-- Existem três documentos de auditoria não rastreados: `PRODUCTION_READINESS_AUDIT.md`, `REPOSITORY_CLEANUP_REPORT.md` e `REPOSITORY_FILE_CLASSIFICATION.md`.
+- Existem três documentos de auditoria não rastreados: `docs/archive/PRODUCTION_READINESS_AUDIT.md`, `docs/archive/REPOSITORY_CLEANUP_REPORT.md` e `docs/archive/REPOSITORY_FILE_CLASSIFICATION.md`.
 - O backend tem duas implementações: `apps/api` (TypeScript, testes Vitest, uso local) e `standalone-server` (JavaScript, usado pelo Docker/Render em produção).
 - O build da raiz passa (API + frontend), depois de as dependências do workspace estarem instaladas.
 - Os testes standalone passam: 25/25.
 - Os testes da API passam quando o `hookTimeout` é aumentado: 125/125.
 - Com a configuração por omissão, `security-regression.test.ts` falha por timeout de 10 s no `beforeAll`; os seus 33 testes são marcados como skipped.
 - Não existe script `lint` nem configuração CI do projeto.
-- O repositório continua classificado como **NÃO APTO PARA PRODUÇÃO** pelo `PRODUCTION_READINESS_AUDIT.md`.
+- O repositório continua classificado como **NÃO APTO PARA PRODUÇÃO** pelo `docs/archive/PRODUCTION_READINESS_AUDIT.md`.
 
 ## 2. Ambiente de execução
 
@@ -41,9 +43,9 @@ O `Dockerfile` usa `node:20` e `corepack prepare pnpm@latest`, portanto a versã
 - Último commit observado: `76e0a73 feat(whatsapp): integra Cloud API, automacoes e portal`.
 - Ficheiros rastreados: 346.
 - Não rastreados:
-  - `PRODUCTION_READINESS_AUDIT.md`
-  - `REPOSITORY_CLEANUP_REPORT.md`
-  - `REPOSITORY_FILE_CLASSIFICATION.md`
+  - `docs/archive/PRODUCTION_READINESS_AUDIT.md`
+  - `docs/archive/REPOSITORY_CLEANUP_REPORT.md`
+  - `docs/archive/REPOSITORY_FILE_CLASSIFICATION.md`
 
 Contagem por área:
 
@@ -68,8 +70,8 @@ Contagem por área:
 
 ### Documentação
 
-- `docs/architecture.md`, `docs/repository-structure.md`, `docs/database.md` e parte de `docs/tecnica/*` estão desatualizados em relação ao código atual.
-- Exemplo: `docs/repository-structure.md` declara 316 ficheiros, mas `git ls-files` devolve 346.
+- `docs/architecture.md`, `docs/archive/repository-structure.md`, `docs/database.md` e parte de `docs/tecnica/*` estão desatualizados em relação ao código atual.
+- Exemplo: `docs/archive/repository-structure.md` declara 316 ficheiros, mas `git ls-files` devolve 346.
 - Exemplo: a documentação descreve `standalone-server` com menos ficheiros do que os 20 atualmente versionados.
 - As contradições devem ser reconciliadas antes de um handover, sem apagar documentação histórica sem decisão.
 
@@ -142,7 +144,7 @@ A análise detalhada está em [`TEST_BASELINE.md`](TEST_BASELINE.md).
 
 ## 5. Riscos já descritos na auditoria
 
-Fonte: `PRODUCTION_READINESS_AUDIT.md` (documento não rastreado).
+Fonte: `docs/archive/PRODUCTION_READINESS_AUDIT.md` (documento não rastreado).
 
 | Prioridade | Risco | Efeito |
 |---|---|---|
@@ -177,8 +179,8 @@ Consequência operacional: não executar a migração destrutiva, não ativar o 
 - Workspace: `packages/db`, `packages/api-zod`, `packages/api-client-react`.
 - Deploy: `standalone-server/package.json`, `standalone-server/package-lock.json`, `standalone-server/index.js`, módulos `automation.js`, `whatsapp.js`, `portal.js`, `studio-integration.js`.
 - Testes standalone: `standalone-server/tests/*.test.mjs` e harnesses.
-- Documentação: `docs/architecture.md`, `docs/repository-structure.md`, `docs/database.md`, `docs/workflows.md`, `docs/tecnica/ARQUITETURA.md`, `docs/tecnica/00-VISAO-GERAL.md`, `docs/tecnica/06-DEPLOY-OPERACAO.md`, `docs/tecnica/10-SEGURANCA.md`, `docs/tecnica/RUNBOOK.md`.
-- Auditoria: `PRODUCTION_READINESS_AUDIT.md`, `REPOSITORY_CLEANUP_REPORT.md`, `REPOSITORY_FILE_CLASSIFICATION.md`.
+- Documentação: `docs/architecture.md`, `docs/archive/repository-structure.md`, `docs/database.md`, `docs/workflows.md`, `docs/tecnica/ARQUITETURA.md`, `docs/tecnica/00-VISAO-GERAL.md`, `docs/tecnica/06-DEPLOY-OPERACAO.md`, `docs/tecnica/10-SEGURANCA.md`, `docs/tecnica/RUNBOOK.md`.
+- Auditoria: `docs/archive/PRODUCTION_READINESS_AUDIT.md`, `docs/archive/REPOSITORY_CLEANUP_REPORT.md`, `docs/archive/REPOSITORY_FILE_CLASSIFICATION.md`.
 
 ## 8. Conclusão
 

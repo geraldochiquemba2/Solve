@@ -93,17 +93,6 @@ class EkwanzaClient {
     return response.json() as Promise<T>;
   }
 
-  private async requestWithAuth<T>(path: string, options: RequestInit = {}): Promise<T> {
-    const token = await this.getAccessToken();
-    return this.request<T>(path, {
-      ...options,
-      headers: {
-        ...options.headers,
-        Authorization: `Bearer ${token}`,
-      },
-    });
-  }
-
   generateSignature(fields: string[], apiKey: string): string {
     const data = fields.join("");
     return crypto.createHmac("sha256", apiKey).update(data).digest("hex");
@@ -235,7 +224,7 @@ class EkwanzaClient {
   }
 
   verifyCallback(body: CallbackPayload): boolean {
-    const { merchantTransactionId, ekwanzaTransactionId, operationStatus } = body;
+    const { merchantTransactionId, ekwanzaTransactionId } = body;
     // Basic validation - in production, verify signature from headers
     if (!merchantTransactionId || !ekwanzaTransactionId) {
       return false;

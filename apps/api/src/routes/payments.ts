@@ -24,7 +24,7 @@ const paymentSchema = z.object({
 });
 
 // List all payments
-router.get("/payments", authenticate, async (req, res, next) => {
+router.get("/payments", authenticate, async (_req, res, next) => {
   try {
     const rows = await db
       .select({

@@ -3,13 +3,12 @@ import { db } from "@workspace/db";
 import { customersTable, settingsTable } from "@workspace/db/schema";
 import { eq, sql } from "drizzle-orm";
 import { authenticate, authorize } from "../middlewares/auth";
-import { AppError } from "../middlewares/error";
 import { logger } from "../lib/logger";
 import { cademi } from "../lib/cademi";
 
 const router = Router();
 
-router.get("/cademi/health", authenticate, async (req, res) => {
+router.get("/cademi/health", authenticate, async (_req, res) => {
   try {
     const configured = await cademi.isConfigured();
     if (!configured) {
@@ -23,7 +22,7 @@ router.get("/cademi/health", authenticate, async (req, res) => {
   }
 });
 
-router.get("/cademi/users", authenticate, async (req, res, next) => {
+router.get("/cademi/users", authenticate, async (_req, res, next) => {
   try {
     const configured = await cademi.isConfigured();
     if (!configured) {
@@ -78,7 +77,7 @@ router.get("/cademi/users/:identifier/access", authenticate, async (req, res, ne
   }
 });
 
-router.get("/cademi/products", authenticate, async (req, res, next) => {
+router.get("/cademi/products", authenticate, async (_req, res, next) => {
   try {
     const configured = await cademi.isConfigured();
     if (!configured) {
@@ -128,7 +127,7 @@ function catalogoWorkout<T extends { id: string; nome?: string }>(lista: T[]): T
 // 2) slugs derivados dos produtos reais da API (/produto)
 // 3) fallback para settings@cademi_produto_id ou 'samorafit-workout'
 // Só saem os planos de duração, na ordem do CRM (ver catalogoWorkout).
-router.get("/cademi/entregas", authenticate, async (req, res, next) => {
+router.get("/cademi/entregas", authenticate, async (_req, res, next) => {
   try {
     const byId = new Map<string, { id: string; nome: string; preco?: number }>();
     try {
@@ -167,7 +166,7 @@ router.get("/cademi/entregas", authenticate, async (req, res, next) => {
 // Controlo de pagamentos por aluno: cruza Cademi × pagamentos do CRM.
 // Devolve por email: total pago, nº pagos/pendentes e último pagamento.
 // (paridade com standalone-server de produção)
-router.get("/cademi/alunos-cobranca", authenticate, async (req, res, next) => {
+router.get("/cademi/alunos-cobranca", authenticate, async (_req, res, next) => {
   try {
     const configured = await cademi.isConfigured();
     if (!configured) {
@@ -214,7 +213,7 @@ router.get("/cademi/alunos-cobranca", authenticate, async (req, res, next) => {
   }
 });
 
-router.post("/cademi/sync", authenticate, authorize("administrador", "gestor", "operacional"), async (req, res, next) => {
+router.post("/cademi/sync", authenticate, authorize("administrador", "gestor", "operacional"), async (_req, res, next) => {
   try {
     const configured = await cademi.isConfigured();
     if (!configured) {

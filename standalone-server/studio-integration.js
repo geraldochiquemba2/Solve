@@ -59,8 +59,6 @@ const externalId = (p) => {
 };
 const rawJson = (p) => JSON.stringify(p ?? null);
 
-const scalar = (v) => (v === null || v === undefined ? null : String(v));
-
 export function registerStudioIntegration(app, { pool, requireAuth, requireRole, rateLimit, audit }) {
   let schemaReady = null;
   function ensureSchema() {

@@ -63,7 +63,7 @@
   (`replit.md`, `.replit`, `.replitignore`, `.replit-artifact/`),
   pastas vazias `artifacts/`, `.agents/skills/`.
 - `.gitignore` passa a ignorar `.replit-artifact/`.
-- Docs reescritos para entrega: `README.md`, `ENTREGA-SAMORAFIT.md`,
+- Docs reescritos para entrega: `README.md`, `docs/archive/ENTREGA-SAMORAFIT.md`,
   `docs/cliente/00–04` em português simples de Angola.
 - Entrega exclui sempre: `node_modules/`, `dist/`, `*.tsbuildinfo`, `.env*` com valores.
 
@@ -80,5 +80,5 @@
 - `render.yaml` sem segredos (tudo `sync: false`); `.gitignore` saneado; `.env.example` criado.
 - `Dockerfile` com `ARG VITE_API_URL`; `.dockerignore` com `.env*`.
 - `iniciar-crm.cmd` / `iniciar-tunnel.cmd` portáteis (path relativo + `cloudflared` no PATH).
-- Docs: `docs/tecnica/*` + `docs/cliente/*` + `ARQUITETURA.md` + `RUNBOOK.md` + `README.md` + `ENTREGA-SAMORAFIT.md`.
+- Docs: `docs/tecnica/*` + `docs/cliente/*` + `ARQUITETURA.md` + `RUNBOOK.md` + `README.md` + `docs/archive/ENTREGA-SAMORAFIT.md`.
 - Segurança pendente: rodar `OVG_PASSWORD` / `EKWANZA_SECRET` / `JWT_SECRET` expostos; fechar `db-*`/sync/unlock sem auth; remover fallbacks hardcoded.

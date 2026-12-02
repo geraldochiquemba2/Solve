@@ -8,7 +8,7 @@ import { AppError } from "../middlewares/error";
 const router = Router();
 
 // List all integrations
-router.get("/integrations", authenticate, async (req, res, next) => {
+router.get("/integrations", authenticate, async (_req, res, next) => {
   try {
     const integrations = await db.query.integrationsTable.findMany();
 

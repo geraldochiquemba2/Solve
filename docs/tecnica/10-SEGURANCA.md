@@ -63,7 +63,7 @@ para as máquinas (se vazio, vale o `API_KEY`). Sem header → `401`.
 
 ## Rodar segredos (fazer antes da assinatura)
 
-Trocar no Render + Neon + OVG + É-kwanza + Cademi: `JWT_SECRET`, `API_KEY`,
+Trocar no Render + Supabase + OVG + É-kwanza + Cademi: `JWT_SECRET`, `API_KEY`,
 `OVG_PASSWORD`, `EKWANZA_CLIENT_SECRET`, `CADEMI_API_KEY`, `DATABASE_URL`/
 `CRM_DATABASE_URL` (a password Neon circulou em ficheiros até Set/2026).
 Depois: novo login para todos (JWT antigo morre), atualizar PC do ginásio,
@@ -96,7 +96,7 @@ mais 4 pontos. Estado após a ronda 2 (código já no ar):
 
 ## VULN-01 restante: rotação + histórico (ação do cliente, P0)
 
-1. **Neon**: dashboard do projeto → Roles → reset da password de `neondb_owner` →
+1. **Supabase**: dashboard do projeto → Database → reset da password do utilizador da base →
    atualizar `DATABASE_URL`/`CRM_DATABASE_URL` no Render + `.env` local.
 2. **OVG**: nova password → `OVG_PASSWORD` no Render + `settings`.
 3. **É-kwanza/Cademi**: rodar `EKWANZA_CLIENT_SECRET`, `CADEMI_API_KEY`, `API_KEY`, `JWT_SECRET`

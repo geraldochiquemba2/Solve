@@ -1,32 +1,11 @@
 import { useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { Building2, MapPin, Clock, ArrowRight, ShieldCheck, Flame, ChevronDown, CheckCircle2, Instagram, Dumbbell, Droplets, Users, Star } from 'lucide-react'
+import { motion } from 'framer-motion'
+import { Building2, MapPin, Clock, ArrowRight, Flame, CheckCircle2, Instagram, Dumbbell, Droplets, Users } from 'lucide-react'
 import { useCMS } from './context/CMSContext'
 import ProgramCheckoutModal from './ui/ProgramCheckoutModal'
-import CTAFinal from './sections/CTAFinal'
-
-const faqs = [
-  {
-    q: 'Posso treinar no FitStudio sem PT?',
-    a: 'Sim, dispomos de modalidades "Free Pass" para atletas experientes que apenas procuram um ambiente premium e sem superlotação para cumprirem as suas rotinas.'
-  },
-  {
-    q: 'Qual é a lotação máxima do espaço?',
-    a: 'Para garantir privacidade absoluta e que nunca terás de esperar por equipamento, limitamos a ocupação a 20 pessoas em simultâneo na zona de hipertrofia.'
-  },
-  {
-    q: 'O serviço de Crioterapia está incluído?',
-    a: 'Depende do plano. Os planos Premium e Elite incluem acesso ilimitado à zona de SPA e Crioterapia. O plano base tem acesso em formato pay-per-use.'
-  },
-  {
-    q: 'Existem balneários privados?',
-    a: 'Sim, as nossas instalações foram desenhadas a pensar no conforto de luxo, disponibilizando suites de balneário totalmente privadas equipadas com toalhas premium e amenities orgânicos.'
-  }
-]
 
 export default function FitStudio() {
   const { programs, getPlansByProgram } = useCMS()
-  const [openFaq, setOpenFaq] = useState<number | null>(0)
   const [checkoutOpen, setCheckoutOpen] = useState(false)
   const [initialPlanId, setInitialPlanId] = useState<string | undefined>()
   const openForm = () => window.dispatchEvent(new Event('openFormModal'))

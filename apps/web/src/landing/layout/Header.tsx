@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Menu, X, User, LogOut, LayoutDashboard, Shield } from 'lucide-react'
 import { Link, useLocation } from 'wouter'
-import { useScrollProgress } from '../hooks/useScrollProgress'
 import { useTheme } from '../context/ThemeContext'
 import { useAuth } from '../context/AuthContext'
 import ThemeToggle from '../ui/ThemeToggle'
@@ -11,7 +10,6 @@ import ThemeToggle from '../ui/ThemeToggle'
 // CRM: header sem navegação pública (sem INÍCIO/FITMOTIVAÇÃO/FORMAÇÃO/STORE/FITWORKOUT)
 
 export default function Header() {
-  const { scrolled } = useScrollProgress()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [, navigate] = useLocation()

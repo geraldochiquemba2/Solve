@@ -54,8 +54,28 @@ function render(template, vars) {
   });
 }
 
+const AUTH_ERROR_CODES = new Set(["10", "100", "190", "200"]);
+const TRANSIENT_ERROR_CODES = new Set(["2", "4", "17", "32", "613", "131000", "network", "timeout", "storage_error"]);
+const TRANSIENT_ERROR_STATUSES = new Set(["indisponivel_temporario", "erro_conectividade"]);
+
+function permanentFailure(result) {
+  const code = String(result?.code ?? result?.errorCode ?? result?.reason ?? "").trim();
+  const status = Number(result?.httpStatus || 0);
+  const text = String(result?.error || result?.message || "").toLowerCase();
+  const providerStatus = String(result?.status || "");
+  if (code === "not_configured") return null;
+  if (TRANSIENT_ERROR_CODES.has(code) || TRANSIENT_ERROR_STATUSES.has(providerStatus) || status === 429 || (status >= 500 && status < 600)) return null;
+  if (code === "opt_out" || /opt[ _-]?out|consentimento recusado|recusou.*whatsapp/.test(text)) return "Destinatário em opt-out do WhatsApp";
+  if (/telefone.*(inválid|invalid)|número.*(inválid|invalid)|numero.*invalid|invalid.*(phone|number|recipient)/.test(text) || code === "131026") return "Número de WhatsApp inválido";
+  if (/template.*(inválid|invalid|rejeitad|rejected|não aprovad|nao aprovad|not approved)/.test(text)) return "Template de WhatsApp inválido ou rejeitado";
+  if (AUTH_ERROR_CODES.has(code) || status === 401 || status === 403 || providerStatus === "erro_autenticacao" || /credenciais|autentica[cç][aã]o|token.*(inválid|invalid|expirad)|whatsapp.*(não configurado|nao configurado)/.test(text)) return "Credenciais/configuração WhatsApp inválidas";
+  return null;
+}
+
 export function createJourneyEngine({ pool, whatsapp, env = process.env }) {
   const tickMs = Number(env.MEMBER_JOURNEY_TICK_MS || 60 * 1000);
+  const maxAttempts = Math.min(Math.max(Number.parseInt(env.MEMBER_JOURNEY_MAX_ATTEMPTS, 10) || 4, 1), 20);
+  const retryBaseMinutes = Math.min(Math.max(Number.parseInt(env.MEMBER_JOURNEY_RETRY_BASE_MINUTES, 10) || 15, 1), 1440);
 
   async function ensureSchema() {
     await pool.query(`CREATE TABLE IF NOT EXISTS member_journey_steps (
@@ -302,19 +322,48 @@ export function createJourneyEngine({ pool, whatsapp, env = process.env }) {
           [run.id, "WhatsApp não configurado"]
         );
       } else {
-        const retry = Number(run.attempts || 0) < 3;
-        await pool.query(
-          `UPDATE member_journey_runs
-              SET status = $2,
-                  last_error = $3,
-                  due_at = CASE WHEN $2 = 'pending' THEN NOW() + INTERVAL '30 minutes' ELSE due_at END,
-                  updated_at = NOW()
-            WHERE id = $1`,
-          [run.id, retry ? "pending" : "failed", String(result?.error || "falha").slice(0, 500)]
-        );
+        const attempts = Number(run.attempts || 0) + 1;
+        const detail = String(result?.error || result?.message || "falha").slice(0, 300);
+        const permanent = permanentFailure(result);
+        if (permanent) {
+          await pool.query(
+            `UPDATE member_journey_runs
+                SET status = 'failed', last_error = $2, updated_at = NOW()
+              WHERE id = $1`,
+            [run.id, `${permanent}${detail ? `: ${detail}` : ""}`.slice(0, 500)]
+          );
+        } else if (attempts < maxAttempts) {
+          const delayMinutes = retryBaseMinutes * 2 ** (attempts - 1);
+          await pool.query(
+            `UPDATE member_journey_runs
+                SET status = 'pending', last_error = $2,
+                    due_at = NOW() + make_interval(mins => $3::integer),
+                    updated_at = NOW()
+              WHERE id = $1`,
+            [run.id, detail, delayMinutes]
+          );
+        } else {
+          await pool.query(
+            `UPDATE member_journey_runs
+                SET status = 'failed', last_error = $2, updated_at = NOW()
+              WHERE id = $1`,
+            [run.id, `falha após ${attempts} tentativas: ${detail}`.slice(0, 500)]
+          );
+        }
       }
     }
     return { processed };
+  }
+
+  async function retryRun(id) {
+    if (!id) return { retried: 0 };
+    const r = await pool.query(
+      `UPDATE member_journey_runs
+          SET status = 'pending', due_at = NOW(), attempts = 0, last_error = NULL, updated_at = NOW()
+        WHERE id = $1 AND status = 'failed'`,
+      [id]
+    );
+    return { retried: r.rowCount || 0 };
   }
 
   async function listRuns(limit = 20) {
@@ -349,6 +398,7 @@ export function createJourneyEngine({ pool, whatsapp, env = process.env }) {
     activateAllLeads,
     whatsappReady,
     processDue,
+    retryRun,
     listRuns,
     stats,
     render,

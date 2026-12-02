@@ -1,12 +1,10 @@
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "@workspace/db";
-import { customersTable, leadsTable } from "@workspace/db/schema";
-import { eq, desc } from "drizzle-orm";
 import { authenticate, authorize } from "../middlewares/auth";
 import { validate } from "../middlewares/validate";
 import { AppError } from "../middlewares/error";
-import { whatsappClient, WhatsAppMessage, WhatsAppWebhookEvent, WhatsAppMessageType, WhatsAppMessageStatusType } from "../lib/whatsapp";
+import { whatsappClient } from "../lib/whatsapp";
 import { auditLogsTable } from "@workspace/db/schema";
 
 const router = Router();
@@ -16,7 +14,7 @@ function isConfigured(): boolean {
 }
 
 // Health check
-router.get("/whatsapp/health", authenticate, (req, res) => {
+router.get("/whatsapp/health", authenticate, (_req, res) => {
   res.json({
     status: "ok",
     configured: isConfigured(),

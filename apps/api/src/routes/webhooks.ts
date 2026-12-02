@@ -17,7 +17,7 @@ const webhookSchema = z.object({
 });
 
 // List all webhooks
-router.get("/webhooks", authenticate, async (req, res, next) => {
+router.get("/webhooks", authenticate, async (_req, res, next) => {
   try {
     const webhooks = await db.query.webhooksTable.findMany();
 

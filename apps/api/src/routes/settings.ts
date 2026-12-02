@@ -8,7 +8,7 @@ import { AppError } from "../middlewares/error";
 const router = Router();
 
 // List all settings
-router.get("/settings", authenticate, authorize("administrador", "gestor"), async (req, res, next) => {
+router.get("/settings", authenticate, authorize("administrador", "gestor"), async (_req, res, next) => {
   try {
     const settings = await db.query.settingsTable.findMany();
 

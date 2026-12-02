@@ -33,7 +33,7 @@ if (!_CONN) {
 const pool = new Pool({
   // Fase 2 BDs: o CRM (Cademi) usa CRM_DATABASE_URL (BD nova).
   // DATABASE_URL mantém a do ginásio (projeto antigo) — intocada.
-  // Filtra channel_binding (Neon) como em packages/db — o driver pg não o suporta.
+  // Filtra parâmetros legados da connection string — o driver pg não os suporta.
   connectionString: _CONN,
   ssl: { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED === "true" ? true : false }
 });
@@ -72,7 +72,6 @@ if (!API_KEY || !JWT_SECRET) {
 }
 // Diagnóstico de arranque: visível nos logs do Render (só nomes/host, sem valores).
 const _DB_SRC = process.env.CRM_DATABASE_URL ? "CRM_DATABASE_URL" : (process.env.DATABASE_URL ? "DATABASE_URL" : "nenhuma");
-const _DB_HOST = ((_DB_SRC === "CRM_DATABASE_URL" ? process.env.CRM_DATABASE_URL : process.env.DATABASE_URL) || "").replace(/\?.*$/, "").split("@")[1]?.split(/[/:]/)[0] || "?";
 console.log(`[boot] NODE_ENV=${process.env.NODE_ENV || "?"}` +
   ` API_KEY=${API_KEY ? "ok" : "EM FALTA"} JWT_SECRET=${JWT_SECRET ? "ok" : "EM FALTA"}` +
   // Fit90 (landing -> CRM): sem chave de serviço o varrimento fica desligado.
@@ -3244,7 +3243,7 @@ app.post("/api/v1/webhooks/cademi", rateLimit(60), async (req, res) => {
   }
 });
 
-// ─── Dashboard (dados reais do Neon) ────────────────────────────────────────
+// ─── Dashboard (dados reais da base) ────────────────────────────────────────
 
 // Cache do estado Cademi (a API tem limite de 2 req/seg)
 let _cademiCache = { at: 0, data: null };
@@ -3626,6 +3625,19 @@ app.post("/api/v1/member-journey/leads/:leadId", requireAuth, requireManager, as
   } catch (err) {
     console.error("[JOURNEY] schedule:", err.message);
     res.status(500).json({ error: "Erro a agendar a jornada" });
+  }
+});
+
+app.post("/api/v1/member-journey/runs/:id/retry", requireAuth, requireManager, async (req, res) => {
+  try {
+    if (!LEAD_UUID_RE.test(req.params.id)) return res.status(400).json({ error: "Execução inválida" });
+    const result = await journey.retryRun(req.params.id);
+    if (!result.retried) return res.status(404).json({ error: "Execução falhada não encontrada" });
+    audit(req, "member_journey.retried", { entity: "member_journey_runs", entityId: req.params.id, details: result });
+    res.json({ data: result });
+  } catch (err) {
+    console.error("[JOURNEY] retry:", err.message);
+    res.status(500).json({ error: "Erro a repetir a execução" });
   }
 });
 
@@ -4875,7 +4887,7 @@ if (SELF_PING_URL) {
   console.log(`[KEEP-ALIVE] ativo: ${SELF_PING_URL} a cada ${SELF_PING_INTERVAL / 60000} min`);
 }
 
-// Expiração de pendentes: 30min (era 15min) — poupa compute (Neon/Supabase).
+// Expiração de pendentes: 30min (era 15min) — poupa consultas à base.
 // Override via EXPIRY_INTERVAL_MS. Nada sensível a segundos: é só marcar
 // pendentes antigos como expirados.
 // Fase Cademi-CRM: sem tabelas do ginásio, só payments de compras Cademi.
@@ -4893,10 +4905,10 @@ setInterval(async () => {
   }
 }, EXPIRY_INTERVAL_MS);
 
-// Auto-sync É-kwanza (pendentes Cademi): 5min — override via AUTOSYNC_INTERVAL_MS.
+// Auto-sync É-kwanza (pendentes Cademi): 15min — override via AUTOSYNC_INTERVAL_MS.
 // O webhook /webhooks/ekwanza continua a atualizar em tempo real; isto é só rede de segurança.
 // (o webhook nem sempre dispara; sem isto o estado fica preso em "pendente").
-// NOTA: 15min (era 5min) para poupar compute (Neon/Supabase). O webhook
+// NOTA: 15min (era 5min) para poupar consultas à base. O webhook
 // /webhooks/ekwanza continua a confirmar em tempo real; isto é só rede de
 // segurança. Não baixar sem rever a cota mensal.
 const WIPAY_CONFIRM_INTERVAL_MS = Number(process.env.WIPAY_CONFIRM_INTERVAL_MS || 30 * 60 * 1000);
@@ -4997,7 +5009,7 @@ setInterval(async () => {
   }
 }, CADEMI_RETRY_INTERVAL_MS);
 
-// Varrimento Fit90 (landing -> CRM): 5min — override via FIT90_SYNC_INTERVAL_MS.
+// Varrimento Fit90 (landing -> CRM): 15min — override via FIT90_SYNC_INTERVAL_MS.
 // A landing grava direto em fit90_leads (Supabase) contornando a Edge Function;
 // este job empurra as linhas pushed=false para leads (idempotente por
 // external_id) e marca pushed=true. Sem SUPABASE_SERVICE_KEY, fica desligado.

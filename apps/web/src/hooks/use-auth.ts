@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
 import type { User } from '@workspace/api-client-react';
-import { login as apiLogin, UserRole } from '@workspace/api-client-react';
+import { UserRole } from '@workspace/api-client-react';
 import { API_BASE_URL } from '@/lib/api';
 
 // Nunca assumimos o papel mais permissivo. Um valor desconhecido, forjado ou

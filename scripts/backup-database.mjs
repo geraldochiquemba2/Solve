@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Backup das BDs do Neon para ficheiros SQL, antes da migracao para o Oracle.
+// Backup da base PostgreSQL (Supabase) para ficheiros SQL comprimidos.
 // Nao precisa de pg_dump instalado: usa o driver `pg` do repo.
 //
 // Uso:
-//   node scripts/backup-neon.mjs                 # backup do .env (DATABASE_URL + CRM_DATABASE_URL)
-//   node scripts/backup-neon.mjs <url>           # backup de uma URL explicita
+//   node scripts/backup-database.mjs                 # backup do .env (DATABASE_URL + CRM_DATABASE_URL)
+//   node scripts/backup-database.mjs <url>           # backup de uma URL explicita
 //
-// Saida: backups/neon-<nome>-<timestamp>.sql.gz
+// Saida: backups/postgres-<nome>-<timestamp>.sql.gz
 import pg from "pg";
 import { createWriteStream, mkdirSync, readFileSync, existsSync } from "node:fs";
 import { pipeline } from "node:stream/promises";
@@ -74,7 +74,7 @@ async function dump(url, label) {
 
   mkdirSync("backups", { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-  const file = `backups/neon-${label}-${nameFrom(url)}-${stamp}.sql.gz`;
+  const file = `backups/postgres-${label}-${nameFrom(url)}-${stamp}.sql.gz`;
   const out = createWriteStream(file, { flags: "wx" });
 
   const gz = createGzip();

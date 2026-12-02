@@ -1,5 +1,7 @@
 # Entrega SamoraFit — ata oficial
 
+> **Arquivo (2026-11-25):** movido da raiz do repositório para `docs/archive/`. Documento histórico; não é a fonte de verdade técnica. Consultar [`../AUDIT_REPORT.md`](../AUDIT_REPORT.md).
+
 Versão: limpeza e organização Set/2026 (branch `main`).
 Ponto de restauro: tag `backup-pre-reorg` (antes da reorg).
 URLs: https://solve-sqoh.onrender.com/admin • /conta • /healthz.

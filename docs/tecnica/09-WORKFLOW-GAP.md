@@ -1,5 +1,7 @@
 # Workflow SamoraFit × Projeto — análise de aderência e gaps
 
+> Documento histórico. O estado atual do motor de automações está descrito em [`../architecture.md`](../architecture.md) e o comportamento de produção em `standalone-server/automation.js`.
+
 Data: 23/09/2026. Documentos analisados (pasta `test1`, fora do repo):
 - `Workflow SamoraFit Studio 24-04-2026.pdf` — workflow operacional do ginásio
   (tarefas comerciais, avaliações, agenda, automatismos, régua de cobrança).
@@ -28,14 +30,10 @@ ginásio desligado) e produção = `standalone-server/` (JS).
   (`payment_confirmed`, `payment_overdue`, `lead_created`, `lead_no_activity`,
   `ovg_lead_qualified` em `apps/api/src/lib/automation-engine.ts:13-18` e
   `routes/automations.ts:15-21`) — regra criada na UI nunca dispara.
-- `processEvent` é órfão: nada o chama (só `POST /automations/trigger` manual);
-  rotas de payments/leads/ovg/access/checkins nunca o importam.
-- Ações: só `update_customer_state` executa de verdade; `create_task` (sem
-  tabela `tasks`), `send_notification` (só log, sem canal) e `sync_to_*` (não
-  chamam as APIs) são fachada (`automation-engine.ts:115-242`).
-- Sem scheduler (nada corre em datas), sem condições/encadeamento
-  (Evento→Condição→Ação→Próximo WF do docx não existe).
-- Produção (`standalone-server/index.js:2205-2264`) só tem CRUD de automações.
+- `processEvent` deixou de ser órfão: é chamado em `apps/api/src/routes/automations.ts` no trigger manual e no teste de automação.
+- Ações em `automation-engine.ts`: `update_customer_state`, `send_notification` (audit log) e `sync_to_cademi` estão implementadas; `create_task` continua sem tabela `tasks`.
+- Produção usa `standalone-server/automation.js`: `automation.enqueue` grava o outbox e `processPending` processa eventos com tick configurável (`AUTOMATION_TICK_MS`).
+- Continua a não haver condições/encadeamento (Evento→Condição→Ação→Próximo WF do docx não existe).
 
 ### 2. Operação do ginásio (PDF OVG)
 - ❌ Agenda (visitas, avaliações físicas, treinos assistidos, sessões PT) —

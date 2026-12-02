@@ -1,8 +1,10 @@
 # Anexo — Classificação do Inventário Versionado
 
+> **Arquivo (2026-11-25):** movido da raiz do repositório para `docs/archive/`. Documento point-in-time; não é a fonte de verdade técnica. Consultar [`../AUDIT_REPORT.md`](../AUDIT_REPORT.md).
+
 **Data:** 2026-10-30  
 **Fonte:** `git ls-files` na raiz `Solve/`; 346 caminhos versionados nesta verificação.  
-**Relação:** anexo de `REPOSITORY_CLEANUP_REPORT.md`.
+**Relação:** anexo de `docs/archive/REPOSITORY_CLEANUP_REPORT.md`.
 
 ## Como interpretar
 
@@ -364,7 +366,7 @@ Manter para reproduzir builds, testar, gerar contratos, operar ou manter o siste
 Documentos preservados para cliente, entrega, operação, arquitetura, contexto histórico e manutenção. A classificação C não aprova a atualidade do conteúdo; vários documentos requerem reconciliação antes do handover.
 
 - `CHANGELOG.md`
-- `ENTREGA-SAMORAFIT.md`
+- `docs/archive/ENTREGA-SAMORAFIT.md`
 - `README.md`
 - `docs/INTEGRACAO-SAMORAFIT-STUDIO.md`
 - `docs/architecture.md`
@@ -374,7 +376,7 @@ Documentos preservados para cliente, entrega, operação, arquitetura, contexto 
 - `docs/cliente/03-CURSOS-CADEMI.md`
 - `docs/cliente/04-O-QUE-FAZER-QUANDO.md`
 - `docs/database.md`
-- `docs/repository-structure.md`
+- `docs/archive/repository-structure.md`
 - `docs/tecnica/00-VISAO-GERAL.md`
 - `docs/tecnica/01-CRM-ADMIN.md`
 - `docs/tecnica/02-PAGAMENTOS.md`

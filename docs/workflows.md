@@ -1,327 +1,209 @@
 # Workflows
 
-> **Nota (2026):** a integração com o ginásio (Solve Access / OVG / catraca) foi removida. Referências históricas nestes documentos estão obsoletas.
+> **Documento canónico.** Fonte de verdade: [`docs/AUDIT_REPORT.md`](AUDIT_REPORT.md). Em caso de conflito com documentação antiga, prevalece o relatório de auditoria.
 
-Fluxos **verificados por leitura do código** em 2026-10-05. Cada fluxo indica ficheiro de entrada, função principal, tabelas, integrações e resultado.
+Substitui o antigo `docs/workflows.md`. Fluxos verificados por leitura do código e pelo relatório de auditoria de 2026-11-25. A integração com ginásio/catraca/OVG **não está activa** no código atual; restam apenas referências históricas noutros documentos.
 
-> **Regra de leitura:** existem **duas APIs** a implementar o mesmo domínio. `standalone-server/index.js` é a de **produção**; `apps/api` é a **local/catraca**. Onde divergem, assinalado.
+Existem **duas implementações do mesmo domínio**: `standalone-server/index.js` (produção, Docker/Render) e `apps/api` (TypeScript, dev/teste, não deployada). Onde divergem, está assinalado.
 
----
+## 1. Convenções
 
-## Convenções
-
-| Símbolo | Significado |
+|Símbolo|Significado|
 |---|---|
-| ⛔ | Requer token de staff (`Authorization: Bearer`) |
-| 👤 | Sessão de cliente (`portal_token`) |
-| 🔑 | Requer `X-API-Key` |
-| 📡 | Superfície HTTP pública |
+|⛔|Token de staff (`Authorization: Bearer` / sessão CRM)|
+|👤|Sessão de cliente (`portal_token`)|
+|🔑|Chave de API (`X-API-Key`)|
+|📡|Superfície HTTP pública|
+|🔁|Job automático (timer interno)|
 
----
+## 2. Workflow de desenvolvimento
 
-## 1. Autenticação
+|Acção|Comando|Notas|
+|---|---|---|
+|Instalar workspace|`pnpm install --frozen-lockfile`|Políticas de supply chain em `pnpm-workspace.yaml`.|
+|Instalar standalone|`npm ci --prefix standalone-server`|Lockfile próprio; não pertence ao workspace pnpm.|
+|Frontend dev|`$env:PORT='5173'; $env:BASE_PATH='/'; pnpm --filter @workspace/solve-crm dev`|`vite.config.ts` exige ambas as variáveis.|
+|API TS dev|`pnpm --filter @workspace/api-server build; pnpm --filter @workspace/api-server dev`|`dev:unix` para shells Unix.|
+|Standalone local|`node index.js` a partir de `standalone-server/`, com o `.env` carregado|Sem script `start`; exige BD e segredos.|
+|Preparar BD|`node scripts/bootstrap-db.mjs`|Aplica migrations 0000–0009 e DDL auxiliar; verificar destino por causa de `0007_drop_gym.sql`.|
+|Testar|`npm test --prefix standalone-server`; `pnpm --filter @workspace/api-server test`|Baseline em [`TESTING.md`](TESTING.md).|
+|Typecheck/build|`pnpm run typecheck`; `$env:PORT='5173'; $env:BASE_PATH='/'; pnpm run build`|Build sem `PORT`/`BASE_PATH` falha por configuração do Vite.|
 
-### 1.1 Login de staff (⛔)
+## 3. Workflow de deploy
+
+```text
+commit/push -> Render (autoDeploy: true)
+            -> Dockerfile stage "frontend" (node:20 + pnpm) -> apps/web/dist/public
+            -> stage runtime (node:20) -> COPY standalone-server/ -> npm ci --omit=dev
+            -> COPY --from=frontend .../dist/public ./public
+            -> USER node -> CMD ["node","index.js"] -> porta 3000
+            -> healthCheckPath: /healthz
+```
+
+A CI versionada em `.github/workflows/ci.yml` valida typecheck, testes e build em cada PR e em `push` a `main`/`prod`. O deploy depende das variáveis configuradas no painel Render (`sync: false` para segredos) e dos gates descritos em [`GOVERNANCE.md`](GOVERNANCE.md). Detalhes em [`DEPLOYMENT.md`](DEPLOYMENT.md).
+
+## 4. Fluxos visíveis para o utilizador
+
+### 4.1 Login de staff ⛔
 
 ```text
 POST /api/v1/auth/login { email, password }
-  ↓ validação (zod)
-  ↓ SELECT * FROM users WHERE email = $1
-  ↓ bcrypt.compare(password, users.password_hash)
-  ↓ UPDATE users SET last_login_at = NOW(), login_count = login_count + 1
-  ↓ JWT sign { sub: id, role }, expiração JWT_EXPIRES_IN (default 24h)
-  ↓ SET-Cookie httpOnly + resposta { token, user }
+  -> users por email -> bcrypt.compare
+  -> last_login_at / login_count
+  -> JWT { sub, role } (JWT_EXPIRES_IN, default 24h)
+  -> cookie httpOnly (secure em produção) + { token, user }
 ```
 
-| | |
-|---|---|
-| Ficheiro prod. | `standalone-server/index.js:961-1019` |
-| Ficheiro local | `apps/api/src/routes/auth.ts` |
-| Tabelas | `users` |
-| Resultado | `token` JWT + cookie httpOnly; `login_count` incrementado |
+`standalone-server/index.js:996+`; equivalente em `apps/api/src/routes/auth.ts`. Rate limit dedicado na API TypeScript e limite global de 200/15 min no standalone. Registo público limitado a `comercial | financeiro | operacional`; recuperação de password devolve sempre resposta genérica e não escreve o token nos logs (`index.js:1123+`).
 
-Rate limit dedicado: `authRateLimit` em `/api/v1/auth` (`apps/api/src/app.ts:87`); global 200/15min (`index.js:236`).
-
-### 1.2 Registo público (📡)
-
-`POST /api/v1/auth/register` (`index.js:1020-1061`) — limitado a `comercial | financeiro | operacional`. Papéis privilegiados exigem convite. **Backdoor de registo em dev removido** (`CHANGELOG.md:22`).
-
-### 1.3 Recuperação de password (📡)
-
-```text
-POST /api/v1/auth/forgot-password { email }
-  ↓ SELECT FROM users WHERE email = $1
-  ↓ gera token → guarda como settings['password_reset_<hash>']
-  ↓ resposta GENÉRICA (mesma para email existente e inexistente)
-  ↓ NUNCA regista o token nos logs
-POST /api/v1/auth/reset-password { token, password }
-  ↓ valida expiração + password mínima (8 chars)
-  ↓ bcrypt.hash → UPDATE users SET password_hash
-```
-
-Ficheiro: `index.js:1074-1142`. Chave daBD fora da tabela `settings` é filtrada da API por `SECRET_RE` (`index.js:324,328`).
-
-### 1.4 OTP do portal do cliente (📡 → 👤)
+### 4.2 OTP do portal do cliente 📡 → 👤
 
 ```text
 POST /api/v1/portal/otp/request { phone }
-  ↓ normaliza para formato AO, valida
-  ↓ INSERT INTO portal_otps (phone, code_hash, expires_at)
-  ↓ se WHATSAPP_TOKEN ausente:
-      NODE_ENV=production → NÃO devolve código, falha segura (index 84-87)
-      senão → loga e devolve devCode (apenas dev)
-  ↓ senão → WhatsApp Cloud API sendText
+  -> normaliza 9XXXXXXXX -> rate limit por telefone (5/hora)
+  -> reenvio mínimo 30 s; código 6 dígitos, TTL 5 min, hash SHA-256
+  -> envio via WhatsApp Cloud API (template quando WHATSAPP_OTP_TEMPLATE existe)
+  -> resposta genérica; devCode apenas fora de produção
 POST /api/v1/portal/otp/verify { phone, code }
-  ↓ SELECT portal_otps WHERE phone AND consumed=false
-  ↓ timing-safe compare do hash
-  ↓ UPDATE consumed = true
-  ↓ JWT { sub: customer_id, scope: 'cliente' } → portal_token
+  -> comparação do hash, consumed = true, máx. 3 tentativas
+  -> JWT { sub: customer_id, scope: 'cliente' } -> portal_token
 ```
 
-Ficheiro: `apps/api/src/routes/portal-auth.ts`, `apps/api/src/lib/portal-otp.ts`. Tabela: `portal_otps`.
+Ficheiros: `standalone-server/portal.js` (TTL 5 min, 3 tentativas, reenvio 30 s), `apps/api/src/lib/portal-otp.ts` (sem `WHATSAPP_TOKEN` em produção não devolve código). Rotas do portal: `/conta/login`, `/conta`, `/conta/pagamentos`, `/conta/recibos/:id`; sessão separada da staff. A API TypeScript usa `WHATSAPP_WEBHOOK_VERIFY_TOKEN` no webhook (`routes/whatsapp.ts`), enquanto o standalone usa `WHATSAPP_VERIFY_TOKEN` via `whatsapp.js` — ver [`CONFIGURATION.md`](CONFIGURATION.md) para a divergência de nomes legados.
 
-**Teste de guarantee:** `apps/api/src/__tests__/portal.test.ts:105,122` afirma `devCode` é `undefined`.
-
----
-
-## 2. Pagamentos
-
-### 2.1 Checkout público por referência (📡) — método `referencia`
+### 4.3 Pagamentos: referência, WiPay e É-kwanza 📡
 
 ```text
-POST /api/v1/payments { amount, method: 'referencia', phone, email, name, cademi_produto }
-  ↓ valida preço contra settings['cademi_entregas']      ← anti-tampering
-  ↓ SELECT clientes/ customers por (telefone OU email)  ← 9 dígitos, indexada
-  ↓ INSERT INTO payments (code, customer_id, amount, method, status='pendente',
-                          reference_code, metadata{phone,email,name,cademi_produto,description},
-                          expires_at = NOW() + 24h)
-  ↓ response 201 imediata
-  ↓ background: gera entidade + número de referência
+POST /api/v1/payments
+  -> valida valor contra settings['cademi_entregas'] (anti-tampering)
+  -> procura cliente por telefone/email -> INSERT payments (pendente, expires_at +24h)
+  -> resposta 201 imediata -> cobrança em background
 ```
 
-| | |
-|---|---|
-| Ficheiro | `standalone-server/index.js:1753-1874` |
-| Tabelas | `payments`, `customers`/`clientes`, `settings` |
-| metadata | Allowlist explícita — `hosted_url` **não** é controlável pelo cliente (`:1843`) |
+- **WiPay (`mcx_express`):** `fireWipayCharge()` obtém token OAuth2 (`payment`), cria cobrança em `https://api.wipay.ao` e guarda `wipay_id`/`hosted_url` em `payments.metadata`. O widget `public/pay-widget.js` lê `hosted_url` via `GET /api/v1/payments/:code`. `POST /webhooks/wipay` valida HMAC sobre o corpo cru com token `signature` e só aceita estados finais mapeados (`confirmado`/`rejeitado`); `settleWipayPayment()` atualiza o pagamento, difunde SSE `payment_update` e dispara entrega Cademi. Sem credenciais WiPay, o método cai no GPO É-kwanza.
+- **`return_url`:** permitido apenas se a origem estiver em `RETURN_URL_ALLOWED_ORIGINS`, `FRONTEND_URL`, `CORS_ORIGIN`, `APP_URL` ou `RENDER_EXTERNAL_URL`; limite de 300 caracteres, só HTTP(S). Fora da allowlist o campo é ignorado (pagamento conclui sem redirecionar).
+- **É-kwanza / AppyPay (GPO/GPR):** OAuth2 com token em cache, `POST /charges`, guarda `ekwanza_code`/`ekwanza_operation_code`. `POST /webhooks/ekwanza` valida o formato da notificação, **nunca cria pagamentos** e só muda o estado com confirmação GPO e valor consistente; caso contrário mantém `pendente` com metadata. `WIPAY_CONFIRM_INTERVAL_MS` e `AUTOSYNC_INTERVAL_MS` são redes de segurança.
+- **Cancelamento:** `POST /api/v1/payments/:code/cancel` verifica identidade do dono (email ou telefone), marca `rejeitado`, emite SSE e remove o bloco no widget.
 
-✅ **`return_url`** é validado contra uma allowlist exacta de origens (`sanitizarReturnUrl()`): origens de `RETURN_URL_ALLOWED_ORIGINS`, `FRONTEND_URL`, `CORS_ORIGIN`, `APP_URL` e `RENDER_EXTERNAL_URL`. Só HTTP(S), URL canónica, tamanho máximo de 300 caracteres. Sem correspondência — ou sem allowlist configurada — o campo é **ignorado** e o pagamento é criado sem `success_url`/`failure_url` (fail-closed; não quebra o checkout). A origem da página de origem do Cademi tem de ser declarada pelo operador em `RETURN_URL_ALLOWED_ORIGINS`. Corrigido nesta auditoria — ver `docs/architecture.md` §9.
+Ficheiros: `index.js:1166-2274`, `wipay.js`, `public/pay-widget.js`. A API TypeScript tem um webhook É-kwanza em `app.ts:112` que **não** usa o processador verificado `ekwanza-callback.ts` (risco documentado, não corrigido; essa API não é deployada).
 
-### 2.2 Checkout WiPay hospedado — método `mcx_express` (📡)
+### 4.4 Entrega de cursos Cademi 📡/⛔
 
 ```text
-POST /api/v1/payments { ..., method: 'mcx_express', return_url? }
-  ↓ INSERT (igual a 2.1)
-  ↓ response 201
-  ↓ background: fireWipayCharge()
-      POST https://api.wipay.ao  (OAuth2 client-credentials)
-      → 303 Location: <hosted_url>
-      ↓ guarda payments.metadata->>'hosted_url'
-      ↓ UPDATE metadata
-GET /api/v1/payments/:code  (check-status)
-  ↓ devolve hosted_url → o widget mostra o botão "Pagar"
+pagamento confirmado -> kickCademiDelivery(code)
+  -> automation.applyPaymentConfirmed(code)
+  -> sendCademiDelivery(code) em 0 s / 15 s / 45 s / 90 s
+  -> POST /entrega/enviar (codigo, status=aprovado, produto_id, cliente_nome, cliente_email)
+  -> verifica acesso real em /usuario e /usuario/acesso
+  -> metadata: sent | sent_unverified | cademi_attempts | cademi_rate_limited_at
 ```
 
-Ficheiros: `index.js:1166-1424` (cobrança), `:1389-1424` (webhook). Integração: `WIPAY_CLIENT_ID`, `WIPAY_CLIENT_SECRET`.
+- Produto: `metadata.cademi_produto` (escolha no widget) ou `settings.cademi_produto_id`; sem produto explícito é exigido `cademi_auto_delivery=1`.
+- Nome/email da metadata da compra têm prioridade sobre o `customer_id` (o pagador pode ser outra pessoa).
+- Resposta 429 da Cademi não conta tentativa e volta a tentar depois; acesso não confirmado fica `sent_unverified`.
+- Rede de segurança: job `CADEMI_RETRY` a cada 2 min, até `CADEMI_RETRY_MAX` tentativas, para pagamentos confirmados sem `cademi_delivery='sent'` (janela de 48 h, limite 8 por ciclo, pausa de 300 ms entre registos).
+- Rotas: `POST /api/v1/cademi/sync` ⛔ (produtos, utilizadores, acessos, subscrições, progresso), `GET /api/v1/cademi/entregas`, `POST /api/v1/webhooks/cademi` 📡, `POST /api/v1/payments/:code/cademi-delivery` ⛔ (entrega manual).
 
-O widget embebido (`standalone-server/public/pay-widget.js`) consome isto. **XSS corrigido nesta auditoria** — sinks de `innerHTML` com `hosted_url` migrados para APIs DOM + guard de esquema `http(s)` (`safeHttpUrl`).
+Ficheiros: `index.js:2531-3137`, `index.js:2842-2958`, `index.js:4983-5011`.
 
-### 2.3 É-kwanza GPO (📡)
+### 4.5 Automações ⛔
 
 ```text
-POST /api/v1/payments { method: 'mcx_express', phone }
-  ↓ sem WIPAY_HOST → cai para push É-kwanza
-  ↓ OAuth2 token (cache) → POST /charges
-  ↓ guarda ekwanza_code, ekwanza_operation_code
-POST /webhooks/ekwanza            ← callback do banco
-  ↓ VALIDA formato da notificação
-  ↓ NUNCA cria pagamentos
-  ↓ só muda estado se confirmação GPO + divergência de valor + confirmação
-  ↓ caso contrário fica 'pendente' + metadata
+evento (lead, cliente, pagamento, subscrição...)
+  -> automation.enqueue(...) -> tabela automation_events (outbox, dedupe_key)
+  -> AUTOMATION_TICK_MS -> processPending(20)
+  -> ações: send_notification (sino do CRM), send_whatsapp, sync Cademi
+  -> sucesso: processed_at; falha: attempts + available_at (backoff)
+  -> AUTOMATION_HYGIENE_MS (24 h; 1.ª execução aos 15 s)
 ```
 
-Ficheiros prod.: `index.js:1166-1388`. Locais: `apps/api/src/lib/ekwanza.ts`, `ekwanza-callback.ts`, `routes/payments-ekwanza.ts`.
+- `AUTOMATION_ENABLED` / `settings.automation_enabled` é o interruptor geral (ligado por omissão; editável em CRM > Automações).
+- `AUTOMATION_DRY_RUN=true` regista eventos sem ações externas.
+- Regras base são criadas apenas se não existir nenhuma, para não sobrepor configuração da equipa.
+- Rotas: `GET/POST/PATCH/DELETE /api/v1/automations`, `/automations/events`, `/automations/status`, `POST /automations/activate-all`.
 
-Tabela `payments`: `ekwanza_code`, `ekwanza_operation_code`, `status`, `paid_at`, `reconciled_at`.
+Ficheiros: `standalone-server/automation.js`, `index.js:3400-3578`, `index.js:5064-5095`.
 
-### 2.4 Cancelamento (⛔)
+### 4.6 Jornada do membro e retry ⛔
 
 ```text
-POST /api/v1/payments/:code/cancel { email?, phone? }
-  ↓ RBAC: financeiro+ (standalone) / authorize() (apps/api)
-  ↓ verifica identidade do dono (email OU telefone normalizado)
-  ↓ UPDATE payments SET status='rejeitado'
-  ↓ broadcast SSE payment_update
-  ↓ remove bloco da referência no widget
+lead entra no CRM (criação, Fit90 hook/sync)
+  -> journey.scheduleLead(lead) -> member_journey_runs por passo ativo
+  -> passos por omissão: 0 h, 24 h, 72 h, 120 h, 168 h
+  -> MEMBER_JOURNEY_TICK_MS -> processDue(20) -> WhatsApp (texto ou template)
 ```
 
-Ficheiro: `index.js:1501-1620`. Semântica do estado inicial no primeiro contacto **divergente** entre APIs (`apps/api`: `qualificado`; standalone: `contacto`).
+- Idempotente por `(lead_id, step_id)`: receber a mesma lead duas vezes não reinicia a jornada.
+- Sem WhatsApp ligado à Cloud API (`verifyConnection`), os envios ficam `pending` (não falham nem são perdidos); execuções presas em `sending` há mais de 15 min voltam a `pending`.
+- Falhas transitórias (códigos Meta 2/4/17/32/613/131000, 429, 5xx, timeout/rede) reagem com backoff `base * 2^(tentativa-1)` — base 15 min, máx. 4 tentativas por omissão (`MEMBER_JOURNEY_RETRY_BASE_MINUTES`, `MEMBER_JOURNEY_MAX_ATTEMPTS`).
+- Falhas permanentes (opt-out, número inválido, template rejeitado, credenciais inválidas) marcam `failed` sem reagendar.
+- **Retry manual:** `POST /api/v1/member-journey/runs/:id/retry` só repete execuções `failed`, repondo `pending`, `due_at=NOW()`, `attempts=0` e `last_error=NULL`. Este comportamento está no estado de trabalho atual (WIP) preservado pela auditoria; ver [`TESTING.md`](TESTING.md).
+- Outras rotas: `GET /api/v1/member-journey`, `PATCH /steps/:id`, `POST /activate`, `POST /leads/:leadId`.
 
-### 2.5 Jobs de pagamento (automáticos)
+Ficheiros: `standalone-server/journey.js`, `index.js:3579-3653`, `tests/modules.test.mjs`.
 
-| Job | Intervalo | Acção | Ficheiro |
-|---|---|---|---|
-| `EXPIRY` | — | `payments.status='expirado'` onde `expires_at < NOW()` | `index.js:3547-3559`; `apps/api/src/app.ts:194-210` |
-| `AUTOSYNC` | 5 min | Reconcilia pendentes ≤48h via WiPay e GPO | `index.js:3566-3620` |
-| `KEEP-ALIVE` | — | GET `/healthz` (sem BD) | `index.js:3528-3543` |
-| `FIT90_SYNC` | 5 min | `PATCH` `fit90_leads` no Supabase | `index.js:3626-3667` |
+### 4.7 Ingestão SamoraFit Studio 🔑/⛔
 
----
+Base: `/api/v1/integrations/samorafit-studio` (`studio-integration.js:6`).
 
-## 3. Portal do cliente (👤)
-
-Rotas: `/conta/login`, `/conta`, `/conta/pagamentos`, `/conta/recibos/:id` (`App.tsx:2728-2731`). Guard: `ProtectedPortal` (`App.tsx:2530-2545`).
-
-```text
-GET  /api/v1/portal/minha-conta          → customer + subscriptions + progresso aulas
-GET  /api/v1/portal/pagamentos?limit=   → histórico do cliente
-POST /api/v1/portal/pagar               → cria pagamento GPO (portal.ts:215)
-GET  /api/v1/portal/recibos/:id         → recibo
-```
-
-Camada: `apps/web/src/portal/api.ts`. Token em `portal_token` (localStorage), sessão **separada** da staff.
-
----
-
-## 4. Entrega de cursos Cademi
-
-```text
-POST /api/v1/cademi/sync                ⛔
-  ↓ autentica na Cademi (CADEMI_API_KEY)
-  ↓ GET /products, /users, /users/:id/access
-  ↓ upsert customers (por cademi_id)
-  ↓ upsert subscriptions (por nome de plano)
-  ↓ upsert payments confirmados
-  ↓ escreve subscriptions.lessons_total / lessons_done
-GET  /api/v1/cademi/entregas             ⛔ → entregas por aluno
-GET  /api/v1/cademi/alunos-cobranca      ⛔
-POST /api/v1/webhooks/cademi             📡 → cria acesso após pagamento confirmado
-POST /api/v1/payments/:code/cademi-delivery  ⛔ → entrega manual
-```
-
-Ficheiros: `index.js:1919-2494`. Tabelas: `customers`, `subscriptions`, `payments`, `settings`. **Acesso real é gravado em `solve_access_logs`, não em `access`.**
-
----
-
-## 5. Acesso físico / ginásio (catraca)
-
-### 5.1 PC da catraca → cloud (🔑)
-
-```text
-POST /api/edge/evento     { remote_id, pin, customer_name, ... }
-  ↓ auth (X-API-Key)
-  ↓ INSERT INTO solve_access_logs ... ON CONFLICT (remote_id) DO NOTHING
-  ↓ customer_id = parseInt(pin)
-GET  /api/edge/comandos    → comandos pendentes
-GET  /api/edge/sincronizar → SELECT DISTINCT customer_id, customer_name
-```
-
-Ficheiro: `index.js:3326-3370`.
-
-### 5.2 Cloud → PC da catraca (⛔, proxy)
-
-O `standalone-server` faz **proxy** para `SOLVE_ACCESS_URL` (o PC da catraca):
-`/api/v1/access/stats`, `/api/v1/access/logs`, `/api/v1/terminal/status`, `/api/v1/terminal/unlock`, `/api/v1/access/stream` (SSE).
-
-Ficheiro: `index.js:580-814`, `:3387-3427`.
-
-### 5.3 Sincronização OVG
-
-```text
-POST /api/v1/access/ovg-sync   ⛔  → busca membros na OVG → upsert ovg_members + customers
-GET  /api/v1/access/ovg-status ⛔
-POST /api/v1/access/ovg-reseed ⛔
-```
-
-Local: `sincronizar-ovg.cmd` → `packages/db/ovg-reseed.cjs` (corre **no PC do ginásio**, IP autorizado pela OVG; agendado 4×/dia).
-
-⚠️ O arranque do runtime pressupõe o módulo do ginásio **desligado** (`ENABLE_OVG_SYNC`, comentário `index.js:3546`).
-
----
-
-## 6. CRM — leads, clientes, planos, dashboard
-
-| Fluxo | Ficheiro prod. | Ficheiro local | Tabelas |
-|---|---|---|---|
-| CRUD de leads | `index.js:2888-3143` | `routes/leads.ts` | `leads`, `lead_contacts`, `lead_campaigns`, `users`, `customers` |
-| Resumo de leads | `index.js:2942-2975` | `routes/dashboard.ts` | `leads` |
-| CRUD de clientes | `index.js:814-930` | `routes/customers.ts` | `customers`, `subscriptions`, `payments` |
-| CRUD de planos | `index.js:3144-3205` | `routes/plans.ts` | `plans` |
-| **Delete de plano** | `index.js:3184-3208` — 409 com contagens; cascade manual `payments`→`subscriptions`→`plans` | `routes/plans.ts` | `plans`, `subscriptions`, `payments` |
-| Dashboard | `index.js:2495-2566` | `routes/dashboard.ts` | `customers`, `leads`, `payments`, `subscriptions`, `checkins`, `integrations`, `plans` |
-| Utilizadores | `index.js:2693-2773` | `routes/users.ts` | `users` |
-| Integrações | `index.js:2567-2577` | `routes/integrations.ts` | `integrations` |
-| Automações | `index.js:2622-2692` | `lib/automation-engine.ts` | `automations` |
-| Auditoria | `index.js:2578-2621` — **sintetiza** eventos | `routes/audit-logs.ts` | ⚠️ **não** consulta `audit_logs` |
-
-### Conversão de lead → cliente
-
-```text
-POST /api/v1/leads/:id/convert   ⛔
-  ↓ INSERT customers (lead_id, code, state='activo')
-  ↓ UPDATE leads SET status='convertido'
-```
-
-`index.js:3131-3143`; `routes/leads.ts`.
-
----
-
-## 7. Relatórios (100% no browser)
-
-`apps/web/src/lib/relatorios.ts` — **sem backend**.
-
-| Função | Usada em | Lib |
+|Endpoint|Autenticação|Finalidade|
 |---|---|---|
-| `exportarExcel` | `App.tsx:476, 1252, 1876` | escritor próprio `src/lib/xlsx.ts` (ZIP + SpreadsheetML, sem dependências) |
-| `exportarPDF` | `App.tsx:485, 1253, 1877` | `jspdf` + `jspdf-autotable` |
-| `formatarData` | `App.tsx:1874` | — |
+|`POST /sync`|`X-API-Key` (ou `Bearer`) dedicated / `STUDIO_API_KEY`|Lote de `customers`, `plans`, `subscriptions`, `payments`, `invoices`, `refunds`, `payment_allocations`; upsert por `external_id`; resposta 200 ou 207 parcial.|
+|`POST /events`|Chave Studio|Evento `created`/`updated`/`deleted`; entidades desconhecidas devolvem 400.|
+|`GET /status`|Chave Studio|Estado e contagens.|
+|`GET /overview`, `/snapshot`, `/customers`, `/plans`, `/subscriptions`, `/payments`, `/invoices`, `/refunds`, `/sync-log`|Sessão de staff no CRM|Leitura no backoffice.|
+|`GET/POST/DELETE /keys`, `/keys/:id`|Staff com perfil administrador|Gestão de chaves (a chave é mostrada uma única vez).|
 
-✅ O `xlsx` foi removido (`CVE-2023-30533` + `CVE-2024-22363`). `apps/web/src/lib/xlsx.ts` escreve o `.xlsx` directamente: células de texto e número, várias folhas, larguras de coluna e nomes de folha sanitizados. Sem fórmulas, sem datas interpretadas, sem estilos. Ver `docs/architecture.md` §9.
+Corpo máximo 100 kB; chaves geradas no CRM são preferíveis ao fallback `STUDIO_API_KEY`. Detalhe em [`INTEGRACAO-SAMORAFIT-STUDIO.md`](INTEGRACAO-SAMORAFIT-STUDIO.md).
 
----
-
-## 8. Landing pages
-
-| Página | Ficheiro | Fluxo |
-|---|---|---|
-| `/`, `/login` | `apps/web/src/landing/Login.tsx` | AuthContext → `POST /api/v1/auth/login` |
-| `/fit-studio` | `apps/web/src/landing/FitStudio.tsx` | `useCMS` → `ProgramCheckoutModal` → `pay4all.ts` (**mock**) |
-| Footer CTA | `sections/CTAFinal.tsx:94` → `ui/ContactForm.tsx` | `POST /api/v1/leads` |
-| `pay-widget.js` | `standalone-server/public/` | Checkout embebido em código de terceiros |
-
-### Leads de landings externas (Fit90)
+### 4.8 Fit90 (landing → CRM) 📡/🔁
 
 ```text
-Supabase function push-lead-to-crm
-  ↓ trigger na tabela fit90_leads
-  ↓ valida, chama CRM_API_URL com CRM_API_KEY
-  ↓ POST /api/v1/leads/fit90-hook  📡
-  ↓ UPSERT por external_id (idempotente)
-  ↓ actualiza pushed / pushed_at / crm_lead_id
+landing grava fit90_leads no Supabase
+  -> edge function push-lead-to-crm (trigger INSERT) chama CRM_API_URL com CRM_API_KEY
+  -> POST /api/v1/leads/fit90-hook (X-API-Key = API_KEY) -> UPSERT por external_id
+  -> notificarLeadNova() + journey.scheduleLead(reason=fit90_hook)
 ```
 
-Ficheiros: `supabase/functions/push-lead-to-crm/index.ts`, `index.js:3479-3504`, job `:3626-3667`.
+- Alternativa automática: job `FIT90_SYNC` lê `fit90_leads` com `pushed=false` (lotes de 50) via Supabase REST, cria leads no CRM e faz `PATCH` com `pushed`, `pushed_at`, `crm_lead_id`. Sem `SUPABASE_SERVICE_KEY`, fica desligado.
+- Botões/manual no CRM: `GET /api/v1/leads/fit90-pendentes`, `POST /api/v1/leads/fit90-sync`.
+- Ficheiros: `supabase/functions/push-lead-to-crm/index.ts`, `index.js:4724-4784`, `index.js:5017-5061`.
 
----
+### 4.9 CRM comum
 
-## 9. Subsistemas sem fluxo completo confirmado
+Leads (CRUD, conversão `POST /api/v1/leads/:id/convert`, contactos, resumo, follow-ups), clientes, planos, subscrições, utilizadores, integrações, auditoria, dashboard e notificações: `index.js` (rotas `/api/v1/*`) com equivalentes em `apps/api/src/routes/*`. Relatórios Excel/PDF são gerados **no browser** por `apps/web/src/lib/relatorios.ts` (sem backend; escritor XLSX próprio em `src/lib/xlsx.ts`).
 
-| Item | Estado |
-|---|---|
-| `apps/web/src/landing/services/pay4all.ts` | **Mock.** Código real comentado; `TODO:16`. |
-| `CartContext` | `addToCart` nunca é chamada → carrinho inalcançável por UI. **Não confirmado** se é planeado. |
-| `apps/api/src/routes/whatsapp.ts` | `docs/tecnica/08-WHATSAPP.md:6` descreve como "parcial, não vai a produção". |
-| `access`, `courses`, `customer_courses` | Tabelas criadas e apagadas, sem consumidor. Ver `docs/database.md` §7. |
-| `lib/python` (referenciado em `index.js:3323`, `ovg-reseed.cjs:1-4`) | **Não confirmado no código atual.** A pasta `correr-este-script-no-pc-para-atualizar-os-dados-do-ovg/` só contém `LEIA-ME.txt` e `instalar-sync.cmd`. |
+## 5. Timers e intervalos (código)
 
----
+Todos os valores abaixo são milissegundos e podem ser sobrescritos pelas variáveis indicadas; os defaults são os do `standalone-server` salvo nota.
 
-## 10. Fluxos não verificados
+|Timer|Default| Variável|Acção|
+|---|---:|---|---|
+|Cache de rate limit global|300000 (5 min)|—|`_hits.clear()` (`index.js:385`)|
+|Cache de rate limit por chave|600000 (10 min)|—|`_hitsByKey.clear()` (`index.js:407`)|
+|Cache de `settings`|60000 (1 min)|—|`getSetting()` (`index.js:88`)|
+|CSRF cookie|86400000 (24 h)|—|`CSRF_MAX_AGE` (`index.js:143`)|
+|Keep-alive self-ping|600000 (10 min); abort 20000|`SELF_PING_URL`, `SELF_PING_INTERVAL_MS`|`GET /healthz` na URL pública (`index.js:4873-4889`)|
+|Expiração de pagamentos|1800000 (30 min)|`EXPIRY_INTERVAL_MS`|`pendente -> expirado` quando `expires_at < NOW()` (`index.js:4895-4907`); na API TypeScript o default é 900000|
+|Confirmação WiPay|1800000 (30 min)|`WIPAY_CONFIRM_INTERVAL_MS`|`confirmWipayPending(20)` (`index.js:4915-4923`)|
+|Auto-sync É-kwanza|900000 (15 min)|`AUTOSYNC_INTERVAL_MS`|Até 15 pendentes com menos de 48 h; pausa 300 ms entre registos (`index.js:4926-4975`)|
+|Reentrega Cademi|120000 (2 min); teto 25|`CADEMI_RETRY_INTERVAL_MS`, `CADEMI_RETRY_MAX`|`sendCademiDelivery(code, true)`, até 8 por ciclo, pausa 300 ms (`index.js:4983-5011`)|
+|Kick inicial Cademi|0 / 15000 / 45000 / 90000|—|Tentativas rápidas após confirmação (`index.js:2945-2958`)|
+|Varrimento Fit90|900000 (15 min)|`FIT90_SYNC_INTERVAL_MS`|Até 50 linhas `pushed=false` por ciclo (`index.js:5017-5061`)|
+|Fila de automações|60000 (1 min)|`AUTOMATION_TICK_MS`|`processPending(20)` (`index.js:5064-5073`)|
+|Higiene de automações|86400000 (24 h), 1.ª aos 15000|`AUTOMATION_HYGIENE_MS`|`runScheduledHygiene()` (`index.js:5086-5095`)|
+|Jornada do membro|60000 (1 min)|`MEMBER_JOURNEY_TICK_MS`|`processDue(20)` (`index.js:5075-5084`)|
+|Envio WhatsApp|15000; verificação 8000; cache de health 60000|`WHATSAPP_TIMEOUT_MS`, `WHATSAPP_CHECK_TIMEOUT_MS`|`whatsapp.js:5-7`|
+|OTP portal|TTL 300000; reenvio 30000; 3 tentativas|—|`portal.js:3-5`|
+|Jornada: recuperação de `sending`|900000 (15 min)|—|Run presas voltam a `pending` (`journey.js:259-263`)|
+|Jornada: reagendamento `not_configured`|3600000 (1 h)|—|`journey.js:316-323`|
+|Timeout de chamadas externas|10000 / 45000 / 20000 (consoante a rota)|—|AbortControllers em `index.js`|
 
-| Limitação | Motivo |
-|---|---|
-| Nenhuma BD foi contactada | Sem credenciais; `DATABASE_URL` é placeholder |
-| Nenhum serviço externo foi chamado | Evita custo e efeitos reais |
-| E2E inexistente | Não há Playwright/Cypress no repositório |
-| Widget não testado em browser real | Validado com DOM stub (60 checks) |
-| Deploy não verificado | `git push` não foi executado |
+## 6. Limitações conhecidas
+
+- Estado em memória (rate limits, SSE, epoch de sessão, guards de sincronização e `_cademiKick`) não é partilhado entre instâncias.
+- `/healthz` devolve apenas `status` e `timestamp`; não verifica a base de dados.
+- Nenhuma BD real, serviço externo ou deploy foi exercitado na auditoria; os testes da API usam mocks e os testes standalone extraem lógica sem arrancar Express/Postgres.
+- `apps/web/src/landing/services/pay4all.ts` é uma implementação simulada (URL mock, código real comentado); não ativar sem decisão de negócio.
+- O link `/dashboard` no header da landing não tem rota correspondente e cai no fallback “Página não encontrada”.
+- CI versionada mas sem gate de lint obrigatório; ver [`TESTING.md`](TESTING.md) e [`GOVERNANCE.md`](GOVERNANCE.md).

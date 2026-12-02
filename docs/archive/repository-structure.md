@@ -1,5 +1,7 @@
 # Estrutura do Repositório
 
+> **Arquivo (2026-11-25):** movido de `docs/repository-structure.md` para `docs/archive/`. Substituído por [`../PROJECT_STRUCTURE.md`](../PROJECT_STRUCTURE.md) como documento canónico.
+
 > **Nota (2026):** a integração com o ginásio (Solve Access / OVG / catraca) foi removida. Referências históricas nestes documentos estão obsoletas.
 
 Mapa completo do que existe em disco e em Git, verificado em 2026-10-05.
@@ -101,7 +103,7 @@ Solve-1/
 ├── .env.example                      chaves sem valores
 ├── .gitignore, .dockerignore
 ├── README.md                         entrada principal (UTF-8, sem BOM)
-├── CHANGELOG.md, ENTREGA-SAMORAFIT.md
+├── CHANGELOG.md, docs/archive/ENTREGA-SAMORAFIT.md
 ```
 
 ---

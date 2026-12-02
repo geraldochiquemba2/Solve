@@ -14,7 +14,7 @@ cobranças **Multicaixa Express / Referência** via É-kwanza (Pay4All), cursos 
 | Portal do cliente | `solve-sqoh.onrender.com/conta` | https://solve-sqoh.onrender.com/conta |
 | API + backend | `standalone-server/` (Render, Docker) | https://solve-sqoh.onrender.com |
 | Widget pagar na Cademi | `standalone-server/public/pay-widget.js` | https://solve-sqoh.onrender.com/pay-widget.js |
-| Base de dados | Neon Postgres (nuvem) | — |
+| Base de dados | Supabase Postgres (nuvem) | — |
 | Academia/cursos | Cademi `brunosamora.cademi.com.br` | painel próprio |
 | Sócios/origem | OnVirtualGym (OVG) + catraca ZKTeco (PC do ginásio) | — |
 

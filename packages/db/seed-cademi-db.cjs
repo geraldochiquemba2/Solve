@@ -1,7 +1,7 @@
 // Seed da BD NOVA — fase Cademi-CRM (SEM ginásio).
 // Cria: admin + integrações (cademi operacional; whatsapp inativo).
 // PLANOS: negócio à parte — NUNCA nascem da Cademi. Criar só na página Planos.
-// Uso:  DATABASE_URL="<nova-url-neon>" node packages/db/seed-cademi-db.cjs
+// Uso:  DATABASE_URL="<url-supabase>" node packages/db/seed-cademi-db.cjs
 // NUNCA hardcoded: a URL vem do ambiente.
 const { Client } = require('pg');
 const crypto = require('crypto');

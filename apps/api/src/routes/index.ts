@@ -50,7 +50,7 @@ router.use(settingsRouter);
 router.use(apiKeysRouter);
 router.use(checkinsRouter);
 router.use(portalRouter);
-// O promosRouter jÃ¡ declara os caminhos completos (/promos, /promos/validate, â€¦).
+// O promosRouter já declara os caminhos completos (/promos, /promos/validate, ...).
 router.use(promosRouter);
 router.use(notificationsRouter);
 

@@ -158,9 +158,6 @@ importers:
 
   .:
     dependencies:
-      '@neondatabase/serverless':
-        specifier: ^1.1.0
-        version: 1.1.0
       '@replit/connectors-sdk':
         specifier: ^0.4.1
         version: 0.4.1
@@ -183,9 +180,6 @@ importers:
 
   apps/api:
     dependencies:
-      '@neondatabase/serverless':
-        specifier: ^1.1.0
-        version: 1.1.0
       '@types/bcryptjs':
         specifier: ^3.0.0
         version: 3.0.0
@@ -216,6 +210,9 @@ importers:
       jsonwebtoken:
         specifier: ^9.0.2
         version: 9.0.3
+      pg:
+        specifier: ^8.22.0
+        version: 8.22.0
       pino:
         specifier: ^9.14.0
         version: 9.14.0
@@ -491,9 +488,6 @@ importers:
 
   packages/db:
     dependencies:
-      '@neondatabase/serverless':
-        specifier: ^1.1.0
-        version: 1.1.0
       bcryptjs:
         specifier: ^3.0.3
         version: 3.0.3
@@ -3490,7 +3484,8 @@ snapshots:
   '@napi-rs/lzma-linux-x64-gnu@1.5.1':
     optional: true
 
-  '@neondatabase/serverless@1.1.0': {}
+  '@neondatabase/serverless@1.1.0':
+    optional: true
 
   '@noble/hashes@1.8.0': {}
 

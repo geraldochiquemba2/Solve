@@ -7,12 +7,12 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import {
   Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, Bell, BookOpen, Boxes,
   BriefcaseBusiness, Building2, Check, CheckCircle2, ChevronDown, ChevronRight,
-  CircleDollarSign, Clock3, Code2, Command, CreditCard, Database, Edit3, Eye,
-  FileClock, FileKey2, FileSpreadsheet, FileText, Filter, HeartPulse, History, KeyRound, LayoutDashboard,
+  CircleDollarSign, Clock3, Code2, CreditCard, Database, Edit3, Eye,
+  FileKey2, FileSpreadsheet, FileText, Filter, KeyRound, LayoutDashboard,
   LifeBuoy, Link2, ListFilter, LockKeyhole, LogOut, Menu, MessageCircle, MoreHorizontal,
-  Package, Pause, PhoneCall, Play, Plus, RefreshCw, Search, Settings, ShieldCheck,
-  SlidersHorizontal, Smartphone, Sparkles, Target, Ticket, ToggleLeft, ToggleRight,
-  Trash2, TrendingUp, Upload, UserRound, Users, WalletCards, Webhook, X, Zap
+  Pause, PhoneCall, Play, Plus, RefreshCw, Search, Settings, ShieldCheck,
+  Target, Ticket, ToggleLeft, ToggleRight,
+  Trash2, TrendingUp, Users, WalletCards, X, Zap
 } from 'lucide-react';
 import { Link, Route, Switch, useLocation, useParams, useSearchParams, Router as WouterRouter } from 'wouter';
 import { useAuth } from '@/hooks/use-auth';
@@ -36,15 +36,11 @@ import {
   useListLeads,
   useGetDashboardStats,
   useGetDashboardCharts,
-  useListPlans,
   useListIntegrations,
-  useListUsers,
   useCreateLead,
   useUpdateLead,
-  useCreateCustomer,
-  useListWebhooks,
 } from '@workspace/api-client-react';
-import type { Lead as ApiLead, Plan as ApiPlan, Payment as ApiPayment, Integration as ApiIntegration, User as ApiUser } from '@workspace/api-client-react';
+import type { Lead as ApiLead } from '@workspace/api-client-react';
 
 import { solveAtivo } from '@/lib/marca';
 
@@ -59,7 +55,7 @@ const REFETCH_5_MIN = () => ({ query: { refetchInterval: 300000 } }) as any;
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      // Quota Neon: sem refetch ao focar/voltar à rede; cada ecrã gere o seu intervalo
+      // Sem refetch ao focar/voltar à rede; cada ecrã gere o seu intervalo
       refetchOnWindowFocus: false,
       refetchOnReconnect: false,
     },
@@ -195,10 +191,6 @@ const passoParaDataLocal = (passo: string) => {
 };
 
 function mapApiCustomer(c: any): Customer {
-  const formatDate = (d: string | null) => {
-    if (!d) return '';
-    try { return new Date(d).toLocaleDateString('pt-AO', { day: '2-digit', month: 'short', year: 'numeric' }); } catch { return d; }
-  };
   const relativeDate = (d: string | null) => {
     if (!d) return '';
     try {
@@ -210,7 +202,6 @@ function mapApiCustomer(c: any): Customer {
       return formatarData(d);
     } catch { return formatarData(d); }
   };
-  const joinedRaw: string | null = c.joinedAt ?? c.subscriptionEnd ?? c.createdAt ?? null;
   let joined = '';
   if (c.joinedAt) {
     joined = relativeDate(c.joinedAt);
@@ -1111,7 +1102,7 @@ function LeadsVazio({ tipo, pasta, onLimpar, onNovo }: { tipo: 'base' | 'pasta' 
   return <EmptyState title="Nenhum lead corresponde aos filtros" text="Ajuste a pesquisa, a origem, o responsável ou o acompanhamento para ver resultados." action={<button className="btn-secondary" onClick={onLimpar} data-testid="button-limpar-filtros">Limpar filtros</button>} />;
 }
 
-function LeadsPage({ leads, userName, onChanged, loading, erro, onRetry }: { leads: Lead[]; userName?: string; onChanged?: () => void; loading?: boolean; erro?: boolean; onRetry?: () => void }) {
+function LeadsPage({ leads, onChanged, loading, erro, onRetry }: { leads: Lead[]; onChanged?: () => void; loading?: boolean; erro?: boolean; onRetry?: () => void }) {
   // A vista é sempre a base (o workflow de sempre: research, filtros, KPIs e as
   // pastas de etapa trocáveis). O que muda é onde se entra:
   //   - sem rota (/admin/leads)   → base com o grupo "Novas"activo
@@ -1465,7 +1456,7 @@ function LeadsPage({ leads, userName, onChanged, loading, erro, onRetry }: { lea
       </div>}
     </Section>
     {ficha && <LeadFicha lead={ficha} staff={staff} onClose={() => setFicha(null)} onChanged={reloadAll} onStaffCreated={() => { usersQ.refetch(); }} allowCreate={canAddStaff} readOnlyOwner={!canAddStaff} />}
-    {open && <LeadModal initial={editing} onClose={() => setOpen(false)} onSave={handleSave} userName={userName} staff={staff} onStaffCreated={() => { usersQ.refetch(); }} currentUserId={meId} allowCreate={canAddStaff} readOnlyOwner={!canAddStaff} />}
+    {open && <LeadModal initial={editing} onClose={() => setOpen(false)} onSave={handleSave} staff={staff} onStaffCreated={() => { usersQ.refetch(); }} currentUserId={meId} allowCreate={canAddStaff} readOnlyOwner={!canAddStaff} />}
   </>;
 }
 
@@ -1473,30 +1464,17 @@ function LeadsPage({ leads, userName, onChanged, loading, erro, onRetry }: { lea
 function Fit90LeadsPage({ leads, onChanged }: { leads: Lead[]; onChanged?: () => void }) {
   const [q, setQ] = useState('');
   const [pend, setPend] = useState<{ configured: boolean; rows: any[] }>({ configured: false, rows: [] });
-  const [syncing, setSyncing] = useState(false);
-  const [syncMsg, setSyncMsg] = useState('');
   const updateMut = useUpdateLead();
   const loadPend = async () => {
     try { const j = await leadFetch('/api/v1/leads/fit90-pendentes'); setPend(j.data || { configured: false, rows: [] }); } catch {}
   };
   useEffect(() => { loadPend(); }, []);
-  const doSync = async () => {
-    setSyncing(true); setSyncMsg('');
-    try {
-      const j = await leadFetch('/api/v1/leads/fit90-sync', { method: 'POST' });
-      const n = j?.data?.pushed ?? 0;
-      setSyncMsg(j?.data?.skipped ? 'Sincronização desligada (falta chave Supabase no servidor).' : `${n} lead(s) empurrada(s) para o CRM.`);
-      await loadPend(); onChanged?.();
-    } catch { setSyncMsg('Erro ao sincronizar.'); }
-    setSyncing(false);
-  };
   const move = (lead: Lead) => updateMut.mutate({ id: lead.id, data: { status: 'contacto' as any } }, { onSuccess: () => onChanged?.() });
   const fitTrack = (l: Lead) => TRACK_PT[(l as any).statusApi || ''] || l.status;
   const wa = (phone: string) => { const d = phone.replace(/[^\d]/g, ''); return d.length >= 9 ? `https://wa.me/${d}` : ''; };
   const crm = leads.filter(l => (l.source || '') === 'fit90_landing' || (l.source || '').toLowerCase().includes('fit90'));
   const filtered = crm.filter(l => (l.name + l.phone + l.email + l.code).toLowerCase().includes(q.toLowerCase()));
   return <><PageHeader eyebrow="Comercial · Captação" title="Leads Fit90" subtitle="Landing Fit90: presas + no CRM" />
-  {syncMsg && <div className="card" style={{ padding: '.6rem .8rem', marginBottom: '.6rem', fontSize: '.78rem' }}>{syncMsg}</div>}
   <Section title="Presas na landing" note={pend.configured ? `${pend.rows.length} por empurrar` : 'Ligação Supabase por configurar (o webhook trata das novas)'}>
     {!pend.configured && pend.rows.length === 0 ? <div className="section-note">Sem acesso direto à Supabase — as novas entram pelo webhook; usa "Sincronizar agora" como rede.</div> : null}
     {pend.rows.length === 0 ? <div className="section-note">Nada preso. Todas as leads da landing já estão no CRM.</div> : <div className="table-wrap"><table className="data-table"><thead><tr><th>Nome</th><th>WhatsApp</th><th>Email</th><th>Data</th></tr></thead><tbody>{pend.rows.map((p: any) => <tr key={p.id}><td style={{ fontWeight: 600 }}>{p.name || '—'}</td><td>{p.phone ? <a href={wa(p.phone)} target="_blank" rel="noreferrer" className="btn-quiet"><MessageCircle size={13} style={{ verticalAlign: 'middle' }} /> {p.phone}</a> : '—'}</td><td style={{ fontSize: '.75rem' }}>{p.email || '—'}</td><td style={{ fontSize: '.72rem', color: 'hsl(var(--muted-foreground))' }}>{p.created_at ? new Date(p.created_at).toLocaleString('pt-AO') : '—'}</td></tr>)}</tbody></table></div>}
@@ -1505,7 +1483,7 @@ function Fit90LeadsPage({ leads, onChanged }: { leads: Lead[]; onChanged?: () =>
   <Section title="No CRM (Fit90)" note={`${filtered.length} registos`}>{filtered.length === 0 ? <EmptyState title={q ? 'Sem resultados' : 'Nenhum cadastro Fit90'} text={q ? 'Tenta outra pesquisa.' : 'Os leads submetidos na landing Fit90 aparecerão aqui automaticamente.'} /> : <div className="table-wrap"><table className="data-table"><thead><tr><th>Código</th><th>Nome</th><th>WhatsApp</th><th>Email</th><th>Valor estimado</th><th>Etapa</th><th /></tr></thead><tbody>{filtered.map(l => <tr key={l.id} data-testid={`row-fit90-${l.id}`}><td className="mono" style={{ fontSize: '.68rem', color: 'hsl(var(--muted-foreground))' }}>{l.code || '—'}</td><td style={{ fontWeight: 600 }}>{l.name || '—'}</td><td>{l.phone ? <a href={wa(l.phone)} target="_blank" rel="noreferrer" className="btn-quiet" data-testid={`link-whatsapp-${l.id}`}><MessageCircle size={13} style={{ verticalAlign: 'middle' }} /> {l.phone}</a> : '—'}</td><td style={{ fontSize: '.75rem' }}>{l.email || '—'}</td><td className="mono" style={{ fontSize: '.75rem' }}>{l.value ? money(l.value) : '—'}</td><td><Status tone={fitTrack(l) === 'Convertida' ? 'good' : fitTrack(l) === 'Perdida' ? 'danger' : 'neutral'}>{fitTrack(l)}</Status></td><td>{fitTrack(l) === 'Nova' ? <button className="btn-quiet" data-testid={`button-contactar-${l.id}`} onClick={() => move(l)}><PhoneCall size={13} style={{ verticalAlign: 'middle' }} /> Marcar contacto</button> : <span style={{ fontSize: '.68rem', color: 'hsl(var(--muted-foreground))' }}>Em acompanhamento</span>}</td></tr>)}</tbody></table></div>}</Section></>;
 }
 
-function LeadModal({ initial, onClose, onSave, userName, staff, onStaffCreated, currentUserId, allowCreate = true, readOnlyOwner = false }: { initial: Lead | null; onClose: () => void; onSave: (x: Lead) => void; userName?: string; staff?: Array<{ id: string; name: string }>; onStaffCreated?: () => void | Promise<void>; currentUserId?: string; allowCreate?: boolean; readOnlyOwner?: boolean }) {
+function LeadModal({ initial, onClose, onSave, staff, onStaffCreated, currentUserId, allowCreate = true, readOnlyOwner = false }: { initial: Lead | null; onClose: () => void; onSave: (x: Lead) => void; staff?: Array<{ id: string; name: string }>; onStaffCreated?: () => void | Promise<void>; currentUserId?: string; allowCreate?: boolean; readOnlyOwner?: boolean }) {
   const [name, setName] = useState(initial?.name ?? ''); const [company, setCompany] = useState(initial?.company ?? ''); const [email, setEmail] = useState(initial?.email ?? ''); const [source, setSource] = useState(initial?.source ?? 'Campanhas comerciais');
   const [phone, setPhone] = useState(initial?.phone ?? ''); const [zap, setZap] = useState(initial?.whatsapp ?? ''); const [produto, setProduto] = useState(initial?.produtoInteresse ?? '');
   const [estado, setEstado] = useState(TRACK_PT[(initial as any)?.statusApi ?? ''] || initial?.status || TRACK_FICHA_OPTS[0]);
@@ -1525,7 +1503,7 @@ function LeadModal({ initial, onClose, onSave, userName, staff, onStaffCreated, 
   return <Modal title={initial ? 'Editar lead' : 'Adicionar lead'} subtitle="Registo comercial interno · origem CRM" onClose={onClose}><div className="form-grid"><FormField label="Nome completo" value={name} onChange={setName} placeholder="Ex.: Joana Manuel" /><FormField label="Empresa" value={company} onChange={setCompany} placeholder="Nome da organização" /><FormField label="Email profissional" value={email} onChange={setEmail} type="email" /><FormField label="Telefone" value={phone} onChange={setPhone} placeholder="Ex.: 943412688" /><FormField label="WhatsApp" value={zap} onChange={setZap} placeholder="Ex.: 943412688" /><FormField label="Produto / serviço de interesse" value={produto} onChange={setProduto} placeholder="Ex.: Plano Mensal" /><label><span className="form-label">Origem</span><select className="select" style={{ width: '100%' }} value={source} onChange={e => setSource(e.target.value)}>{sourceOptions.map(x => <option key={x} value={x}>{srcLabel(x)}</option>)}</select></label><label><span className="form-label">Estado</span><select className="select" style={{ width: '100%' }} value={estado} onChange={e => setEstado(e.target.value)}>{TRACK_FICHA_OPTS.map(x => <option key={x} disabled={x === 'Nova' && !estadoIsNova}>{x}</option>)}</select></label><StaffSelect value={resp} onChange={setResp} staff={staff ?? []} onStaffCreated={onStaffCreated} allowCreate={allowCreate} readOnly={readOnlyOwner} /><label><span className="form-label">Próximo contacto</span><input className="input" type="date" style={{ width: '100%' }} value={prox} onChange={(e) => setProx(e.target.value)} /></label>{estado === 'Perdida' ? <label><span className="form-label">Motivo (perdida)</span><input className="input" style={{ width: '100%' }} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ex.: sem interesse neste momento" /></label> : null}{erro ? <div role="alert" style={{ color: 'hsl(var(--destructive))', fontSize: '.72rem', marginTop: '.5rem' }}>{erro}</div> : null}<div style={{ display: 'flex', justifyContent: 'flex-end', gap: '.5rem', marginTop: '.35rem' }}><button className="btn-secondary" onClick={onClose}>Cancelar</button><button className="btn-primary" onClick={guardar}><Check size={14} /> Guardar lead</button></div></div></Modal>;
 }
 
-function PipelinePage({ leads, userName, onChanged }: { leads: Lead[]; userName?: string; onChanged?: () => void }) {
+function PipelinePage({ leads, onChanged }: { leads: Lead[]; onChanged?: () => void }) {
   // Funil (Módulo 6): as 4 colunas são as 4 etapas do ficheiro. Uma lead que
   // chegou agora é o próprio card que se destaca, sem popup nem aviso à parte.
   const stages = ['Nova', 'Em acompanhamento', 'Convertida', 'Perdida']; const [selected, setSelected] = useState<Lead | null>(null);
@@ -1578,7 +1556,7 @@ function PipelinePage({ leads, userName, onChanged }: { leads: Lead[]; userName?
     else createMut.mutate({ data }, { onSuccess: () => { setIsNew(false); onChanged?.(); } });
   };
   const cycleSort = () => setSort(sort === 'Recentes' ? 'Maior valor' : sort === 'Maior valor' ? 'Nome A-Z' : 'Recentes');
-  return <><PageHeader eyebrow="Comercial · Conversão" title="Pipeline" subtitle="Acompanhe cada oportunidade até  à decisão." action={<div className="page-actions" style={{ display: 'flex', gap: '.45rem' }}><button className="btn-secondary" onClick={cycleSort}><ListFilter size={14} /> Vista: {sort}</button><button className="btn-primary" onClick={() => { setSelected(null); setIsNew(true); }}><Plus size={14} /> Oportunidade</button></div>} /><div className="card" style={{ padding: '.8rem', marginBottom: '.8rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '.8rem', flexWrap: 'wrap' }}><div><span className="eyebrow">Valor total em aberto</span><div className="mono" style={{ fontWeight: 600, fontSize: '1.1rem', marginTop: '.25rem' }}>{money(leads.reduce((s, l) => s + l.value, 0))}</div></div><div style={{ display: 'flex', gap: '1.2rem', color: 'hsl(var(--muted-foreground))', fontSize: '.7rem' }}><span><strong style={{ color: 'hsl(var(--foreground))' }}>{leads.length}</strong> oportunidades</span><span><strong style={{ color: 'hsl(var(--foreground))' }}>{Math.round((leads.filter(l => etapaDe(l) === 'convertido').length / Math.max(leads.length, 1)) * 100)}%</strong> conversão</span></div></div><div style={{ display: 'grid', gridTemplateColumns: `repeat(${stages.length}, minmax(180px, 1fr))`, gap: '.65rem', overflowX: 'auto', paddingBottom: '.45rem' }}>{stages.map((stage) => { const cards = sorted(leads.filter(l => l.status === stage)); return <div key={stage} style={{ minHeight: 410, background: 'hsl(var(--secondary) / .55)', border: '1px solid hsl(var(--border))', borderRadius: '.65rem', padding: '.65rem' }}><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '.7rem' }}><div style={{ fontSize: '.7rem', fontWeight: 700 }}>{stage}</div><span style={{ width: 20, height: 20, display: 'grid', placeItems: 'center', borderRadius: 6, background: 'hsl(var(--card))', color: 'hsl(var(--muted-foreground))', fontSize: '.62rem' }}>{cards.length}</span></div><div style={{ display: 'grid', gap: '.5rem' }}>{cards.map(l => <div key={l.id} onClick={() => { setSelected(l); setIsNew(false); }} data-testid={`pipeline-card-${l.id}`} className={chegouAgora(l) ? 'lead-recem lead-recem-card' : undefined} style={{ textAlign: 'left', padding: '.65rem', background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '.5rem', cursor: 'pointer', boxShadow: 'none' }}><div style={{ fontWeight: 700, fontSize: '.74rem' }}>{l.name}</div><div style={{ fontSize: '.66rem', color: 'hsl(var(--muted-foreground))', marginTop: '.15rem' }}>{l.company}</div><div style={{ fontSize: '.6rem', color: 'hsl(var(--muted-foreground))', marginTop: '.2rem' }}>Responsável: {l.owner ? (String(l.owner) === String(meIdPipe) ? 'tu' : (staff.find((s) => s.id === l.owner)?.name || '—')) : 'sem responsável'}</div><div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '.5rem', fontSize: '.64rem' }}><span style={{ color: 'hsl(var(--muted-foreground))' }}>{srcLabel(l.source)}</span><span className="mono">{money(l.value)}</span></div><select className="select" data-testid={`select-pipeline-stage-${l.id}`} style={{ marginTop: '.5rem', width: '100%', fontSize: '.66rem', padding: '.2rem .45rem' }} value={stage} onClick={(e) => e.stopPropagation()} onChange={(e) => { e.stopPropagation(); move(l, e.target.value); }}>{stages.map(sOpt => <option key={sOpt} value={sOpt} disabled={sOpt === 'Nova' && !novaDisponivel(l)}>{sOpt}</option>)}</select></div>)}</div></div>; })}</div>{(isNew || selected) && <LeadModal initial={isNew ? null : selected} onClose={() => { setSelected(null); setIsNew(false); }} onSave={handleSave} userName={userName} currentUserId={meIdPipe} allowCreate={canAddStaffPipe} readOnlyOwner={!canAddStaffPipe} />}</>;
+  return <><PageHeader eyebrow="Comercial · Conversão" title="Pipeline" subtitle="Acompanhe cada oportunidade até  à decisão." action={<div className="page-actions" style={{ display: 'flex', gap: '.45rem' }}><button className="btn-secondary" onClick={cycleSort}><ListFilter size={14} /> Vista: {sort}</button><button className="btn-primary" onClick={() => { setSelected(null); setIsNew(true); }}><Plus size={14} /> Oportunidade</button></div>} /><div className="card" style={{ padding: '.8rem', marginBottom: '.8rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '.8rem', flexWrap: 'wrap' }}><div><span className="eyebrow">Valor total em aberto</span><div className="mono" style={{ fontWeight: 600, fontSize: '1.1rem', marginTop: '.25rem' }}>{money(leads.reduce((s, l) => s + l.value, 0))}</div></div><div style={{ display: 'flex', gap: '1.2rem', color: 'hsl(var(--muted-foreground))', fontSize: '.7rem' }}><span><strong style={{ color: 'hsl(var(--foreground))' }}>{leads.length}</strong> oportunidades</span><span><strong style={{ color: 'hsl(var(--foreground))' }}>{Math.round((leads.filter(l => etapaDe(l) === 'convertido').length / Math.max(leads.length, 1)) * 100)}%</strong> conversão</span></div></div><div style={{ display: 'grid', gridTemplateColumns: `repeat(${stages.length}, minmax(180px, 1fr))`, gap: '.65rem', overflowX: 'auto', paddingBottom: '.45rem' }}>{stages.map((stage) => { const cards = sorted(leads.filter(l => l.status === stage)); return <div key={stage} style={{ minHeight: 410, background: 'hsl(var(--secondary) / .55)', border: '1px solid hsl(var(--border))', borderRadius: '.65rem', padding: '.65rem' }}><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '.7rem' }}><div style={{ fontSize: '.7rem', fontWeight: 700 }}>{stage}</div><span style={{ width: 20, height: 20, display: 'grid', placeItems: 'center', borderRadius: 6, background: 'hsl(var(--card))', color: 'hsl(var(--muted-foreground))', fontSize: '.62rem' }}>{cards.length}</span></div><div style={{ display: 'grid', gap: '.5rem' }}>{cards.map(l => <div key={l.id} onClick={() => { setSelected(l); setIsNew(false); }} data-testid={`pipeline-card-${l.id}`} className={chegouAgora(l) ? 'lead-recem lead-recem-card' : undefined} style={{ textAlign: 'left', padding: '.65rem', background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '.5rem', cursor: 'pointer', boxShadow: 'none' }}><div style={{ fontWeight: 700, fontSize: '.74rem' }}>{l.name}</div><div style={{ fontSize: '.66rem', color: 'hsl(var(--muted-foreground))', marginTop: '.15rem' }}>{l.company}</div><div style={{ fontSize: '.6rem', color: 'hsl(var(--muted-foreground))', marginTop: '.2rem' }}>Responsável: {l.owner ? (String(l.owner) === String(meIdPipe) ? 'tu' : (staff.find((s) => s.id === l.owner)?.name || '—')) : 'sem responsável'}</div><div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '.5rem', fontSize: '.64rem' }}><span style={{ color: 'hsl(var(--muted-foreground))' }}>{srcLabel(l.source)}</span><span className="mono">{money(l.value)}</span></div><select className="select" data-testid={`select-pipeline-stage-${l.id}`} style={{ marginTop: '.5rem', width: '100%', fontSize: '.66rem', padding: '.2rem .45rem' }} value={stage} onClick={(e) => e.stopPropagation()} onChange={(e) => { e.stopPropagation(); move(l, e.target.value); }}>{stages.map(sOpt => <option key={sOpt} value={sOpt} disabled={sOpt === 'Nova' && !novaDisponivel(l)}>{sOpt}</option>)}</select></div>)}</div></div>; })}</div>{(isNew || selected) && <LeadModal initial={isNew ? null : selected} onClose={() => { setSelected(null); setIsNew(false); }} onSave={handleSave} currentUserId={meIdPipe} allowCreate={canAddStaffPipe} readOnlyOwner={!canAddStaffPipe} />}</>;
 }
 
 
@@ -2228,7 +2206,7 @@ function fmtPaymentDate(d: string | null | undefined): string {
 
 function PaymentsPage() {
   const [paymentsData, setPaymentsData] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [, setLoading] = useState(true);
   
   const fetchPayments = async () => {
     try {
@@ -2250,14 +2228,14 @@ function PaymentsPage() {
 
   useEffect(() => { fetchPayments().finally(() => setLoading(false)); }, []);
 
-  // Realtime: SSE push + polling de segurança a cada 5min (cota Neon mensal; fase Cademi-CRM)
+  // Realtime: SSE push + polling de segurança a cada 5min (fase Cademi-CRM)
   usePaymentStream(() => { fetchPayments(); });
   useEffect(() => {
     const t = setInterval(() => { fetchPayments(); }, 300000);
     return () => clearInterval(t);
   }, []);
 
-  // Auto-sync: pergunta à É-kwanza o estado dos pendentes a cada 5min (cota Neon mensal).
+  // Auto-sync: pergunta à É-kwanza o estado dos pendentes a cada 5min.
   // Sem isto o estado fica preso em "pendente" até alguém clicar Sincronizar.
   const syncingRef = useRef(false);
   const syncPendentes = async (rows?: any[]) => {
@@ -2835,7 +2813,7 @@ const catalogoWorkout = <T extends { id: string; nome?: string }>(lista: T[]): T
 
 function AcademiaPage() {
   const apiBase = import.meta.env.VITE_API_URL || '';
-  const [products, setProducts] = useState<any[]>([]);
+  const [, setProducts] = useState<any[]>([]);
   const [students, setStudents] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -3429,7 +3407,6 @@ function ApiPage() {
 
 function UsersPage() {
   const { data, refetch } = useListUsersAll({ refetchInterval: 300000 });
-  const toggleMut = useToggleUser();
   const users = data?.data ?? [];
   const roles = ['Administrador', 'Gestor', 'Comercial', 'Financeiro', 'Operacional'];
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -3688,7 +3665,7 @@ function CRM() {
     return (customersQuery.data?.data ?? []).map(mapApiCustomer);
   }, [customersQuery.data]);
 
-  return <AppShell userName={userName} auditCount={auditCount} userRole={userRole}><Switch><Route path="/admin"><Dashboard leads={leads} customers={customers} userName={userName} /></Route><Route path="/admin/leads/:etapa?"><LeadsPage leads={leads} userName={userName} onChanged={reloadLeads} loading={leadsQuery.isLoading} erro={leadsQuery.isError} onRetry={() => leadsQuery.refetch()} /></Route><Route path="/admin/meu-progresso"><MeuProgressoPage leads={leads} userName={userName} /></Route><Route path="/admin/fit90-leads"><Fit90LeadsPage leads={leads} onChanged={reloadLeads} /></Route><Route path="/admin/pipeline"><PipelinePage leads={leads} userName={userName} onChanged={reloadLeads} /></Route><Route path="/admin/clientes/:id"><CustomerDetail customers={customers} onChanged={() => customersQuery.refetch()} /></Route><Route path="/admin/clientes"><CustomersPage customers={customers} loading={customersQuery.isLoading} onChanged={() => { reloadLeads(); customersQuery.refetch(); }} /></Route><Route path="/admin/planos" component={PlansPage} /><Route path="/admin/promocodes" component={PromoCodesPage} /><Route path="/admin/pagamentos" component={PaymentsPage} /><Route path="/admin/integracoes" component={IntegrationsPage} /><Route path="/admin/academia" component={AcademiaPage} /><Route path="/admin/samorafit-studio" component={SamoraFitStudioPage} /><Route path="/admin/automacoes" component={AutomationsPage} /><Route path="/admin/api-webhooks" component={ApiPage} /><Route path="/admin/utilizadores" component={UsersPage} /><Route path="/admin/equipa"><EquipaPage leads={leads} /></Route><Route path="/admin/auditoria" component={AuditPage} /><Route path="/admin/definicoes" component={SettingsPage} /><Route><EmptyState title="Página não encontrada" text="O endereço solicitado não existe neste espaço." action={<Link href="/admin" className="btn-primary">Voltar ao dashboard</Link>} /></Route></Switch></AppShell>;
+  return <AppShell userName={userName} auditCount={auditCount} userRole={userRole}><Switch><Route path="/admin"><Dashboard leads={leads} customers={customers} userName={userName} /></Route><Route path="/admin/leads/:etapa?"><LeadsPage leads={leads} onChanged={reloadLeads} loading={leadsQuery.isLoading} erro={leadsQuery.isError} onRetry={() => leadsQuery.refetch()} /></Route><Route path="/admin/meu-progresso"><MeuProgressoPage leads={leads} userName={userName} /></Route><Route path="/admin/fit90-leads"><Fit90LeadsPage leads={leads} onChanged={reloadLeads} /></Route><Route path="/admin/pipeline"><PipelinePage leads={leads} onChanged={reloadLeads} /></Route><Route path="/admin/clientes/:id"><CustomerDetail customers={customers} onChanged={() => customersQuery.refetch()} /></Route><Route path="/admin/clientes"><CustomersPage customers={customers} loading={customersQuery.isLoading} onChanged={() => { reloadLeads(); customersQuery.refetch(); }} /></Route><Route path="/admin/planos" component={PlansPage} /><Route path="/admin/promocodes" component={PromoCodesPage} /><Route path="/admin/pagamentos" component={PaymentsPage} /><Route path="/admin/integracoes" component={IntegrationsPage} /><Route path="/admin/academia" component={AcademiaPage} /><Route path="/admin/samorafit-studio" component={SamoraFitStudioPage} /><Route path="/admin/automacoes" component={AutomationsPage} /><Route path="/admin/api-webhooks" component={ApiPage} /><Route path="/admin/utilizadores" component={UsersPage} /><Route path="/admin/equipa"><EquipaPage leads={leads} /></Route><Route path="/admin/auditoria" component={AuditPage} /><Route path="/admin/definicoes" component={SettingsPage} /><Route><EmptyState title="Página não encontrada" text="O endereço solicitado não existe neste espaço." action={<Link href="/admin" className="btn-primary">Voltar ao dashboard</Link>} /></Route></Switch></AppShell>;
 
 }
 function LandingLoginPage() {

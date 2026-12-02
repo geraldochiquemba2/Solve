@@ -19,7 +19,7 @@ interface Props {
 type Step = 1 | 2 | 3 | 4 | 5 // 5 = success
 
 export default function ProgramCheckoutModal({ isOpen, onClose, program, plans, initialPlanId, initialCycle }: Props) {
-  const { user, isAuthenticated } = useAuth()
+  const { user } = useAuth()
   const { addOrder } = useOrders()
   const { isDark } = useTheme()
   const [step, setStep] = useState<Step>(1)

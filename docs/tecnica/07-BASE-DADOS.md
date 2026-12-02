@@ -1,4 +1,4 @@
-# Base de dados (Neon Postgres)
+# Base de dados (Supabase Postgres)
 
 ## Tabelas principais
 - **`payments`**: `code (SC...)`, `customer_id?`, `amount`, `method`

@@ -5,11 +5,14 @@
   "scripts": {
     "build": "pnpm run typecheck && pnpm -r --if-present run build",
     "typecheck:libs": "tsc --build",
-    "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./apps/**\" --filter \"./packages/**\" --filter \"./scripts\" --if-present run typecheck"
+    "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./apps/**\" --filter \"./packages/**\" --filter \"./scripts\" --if-present run typecheck",
+    "test": "pnpm run test:standalone && pnpm run test:api",
+    "test:standalone": "npm test --prefix standalone-server",
+    "test:api": "pnpm --filter @workspace/api-server test",
+    "verify": "pnpm run typecheck && pnpm run test"
   },
   "private": true,
   "dependencies": {
-    "@neondatabase/serverless": "^1.1.0",
     "@replit/connectors-sdk": "^0.4.1",
     "@rollup/rollup-win32-x64-msvc": "^4.63.1",
     "@tailwindcss/oxide-win32-x64-msvc": "^4.3.3",

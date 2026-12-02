@@ -6,7 +6,6 @@ import {
   paymentsTable,
   subscriptionsTable,
   checkinsTable,
-  integrationsTable,
   plansTable,
   auditLogsTable,
 } from "@workspace/db/schema";
@@ -16,7 +15,7 @@ import { authenticate } from "../middlewares/auth";
 const router = Router();
 
 // ─── GET /dashboard/stats ────────────────────────────────────────────────────
-router.get("/dashboard/stats", authenticate, async (req, res, next) => {
+router.get("/dashboard/stats", authenticate, async (_req, res, next) => {
   try {
     const now = new Date();
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
@@ -91,7 +90,7 @@ router.get("/dashboard/stats", authenticate, async (req, res, next) => {
 });
 
 // ─── GET /dashboard/charts ───────────────────────────────────────────────────
-router.get("/dashboard/charts", authenticate, async (req, res, next) => {
+router.get("/dashboard/charts", authenticate, async (_req, res, next) => {
   try {
     const now = new Date();
     const oneYearAgo = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
@@ -146,7 +145,7 @@ router.get("/dashboard/charts", authenticate, async (req, res, next) => {
 });
 
 // ─── GET /dashboard/revenue ──────────────────────────────────────────────────
-router.get("/dashboard/revenue", authenticate, async (req, res, next) => {
+router.get("/dashboard/revenue", authenticate, async (_req, res, next) => {
   try {
     const now = new Date();
 
@@ -271,7 +270,7 @@ router.get("/dashboard/revenue", authenticate, async (req, res, next) => {
 });
 
 // ─── GET /dashboard/activity ─────────────────────────────────────────────────
-router.get("/dashboard/activity", authenticate, async (req, res, next) => {
+router.get("/dashboard/activity", authenticate, async (_req, res, next) => {
   try {
     // Last 20 audit log entries
     const auditLogs = await db.query.auditLogsTable.findMany({

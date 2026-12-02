@@ -25,7 +25,7 @@ const apiKeyUpdateSchema = z.object({
   expiresAt: z.string().datetime().nullable().optional(),
 });
 
-router.get("/api-keys", authenticate, authorize("administrador"), async (req, res, next) => {
+router.get("/api-keys", authenticate, authorize("administrador"), async (_req, res, next) => {
   try {
     const keys = await db.query.apiKeysTable.findMany({
       orderBy: [desc(apiKeysTable.createdAt)],

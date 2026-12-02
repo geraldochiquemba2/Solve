@@ -20,7 +20,7 @@ const userUpdateSchema = z.object({
 });
 
 // List all users
-router.get("/users", authenticate, authorize("administrador", "gestor"), async (req, res, next) => {
+router.get("/users", authenticate, authorize("administrador", "gestor"), async (_req, res, next) => {
   try {
     const users = await db.query.usersTable.findMany({
       orderBy: [desc(usersTable.createdAt)],

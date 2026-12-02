@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import { createWhatsAppService } from "../whatsapp.js";
 import { createAutomationEngine, canonicalTrigger } from "../automation.js";
 import { createPortalRoutes } from "../portal.js";
+import { createJourneyEngine } from "../journey.js";
 import { mapWipayStatus, verifyWipaySignature } from "../wipay.js";
 
 const cfgDefaults = async (_key, fallback) => fallback;
@@ -14,6 +15,76 @@ function jsonResponse(status, body) {
     ok: status >= 200 && status < 300,
     status,
     async json() { return body; },
+  };
+}
+
+function journeyPool(options = {}) {
+  const state = {
+    id: options.id || "11111111-1111-4111-8111-111111111111",
+    status: options.status || "pending",
+    attempts: options.attempts || 0,
+    lastError: options.lastError ?? null,
+    dueAt: options.dueAt || new Date(Date.now() - 60000),
+    message: options.message || "Olá {{nome}}",
+    templateName: options.templateName ?? null,
+  };
+  const updates = [];
+  return {
+    state,
+    updates,
+    async query(sql, params = []) {
+      if (/UPDATE member_journey_runs\s+SET status = 'sending'/.test(sql)) {
+        if (state.status !== "pending") return { rows: [], rowCount: 0 };
+        state.status = "sending";
+        state.attempts += 1;
+        updates.push({ sql, params, attempts: state.attempts });
+        return { rows: [{ id: state.id }], rowCount: 1 };
+      }
+      if (/SELECT r\.\*, s\.step_key/.test(sql)) {
+        if (state.status !== "pending" || state.dueAt > new Date()) return { rows: [] };
+        return {
+          rows: [{
+            ...state,
+            step_key: "boas_vindas",
+            step_name: "Boas-vindas",
+            message: state.message,
+            template_name: state.templateName,
+            language: "pt_PT",
+            lead_name: "Ana",
+            lead_whatsapp: "923456789",
+            lead_phone: null,
+            produto_interesse: "Musculação",
+          }],
+        };
+      }
+      const outcome = sql.match(/UPDATE member_journey_runs\s+SET status = '(pending|failed)', last_error = \$2/);
+      if (outcome) {
+        updates.push({ sql, params });
+        state.status = outcome[1];
+        state.lastError = params[1];
+        if (sql.includes("make_interval")) state.dueAt = new Date(Date.now() - 60000);
+        return { rows: [{ id: state.id }], rowCount: 1 };
+      }
+      if (/UPDATE member_journey_runs\s+SET status = 'pending', due_at = NOW\(\)/.test(sql)) {
+        if (state.status !== "failed" || state.id !== params[0]) return { rows: [], rowCount: 0 };
+        updates.push({ sql, params });
+        state.status = "pending";
+        state.attempts = 0;
+        state.lastError = null;
+        state.dueAt = new Date();
+        return { rows: [{ id: state.id }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    },
+  };
+}
+
+function journeyWhatsapp(result) {
+  return {
+    config: async () => ({ token: "token", phoneNumberId: "123" }),
+    verifyConnection: async () => ({ connected: true }),
+    sendText: async () => result,
+    sendTemplate: async () => result,
   };
 }
 
@@ -356,6 +427,73 @@ test("portal: regista rotas e devolve resposta generica para telefone sem client
   body = null;
   await logout.handler({}, res);
   assert.deepEqual(body, { data: { ok: true } });
+});
+
+test("journey: falha transitoria reagenda com backoff exponencial e conta tentativa", async () => {
+  const pool = journeyPool();
+  const engine = createJourneyEngine({
+    pool,
+    whatsapp: journeyWhatsapp({ ok: false, error: "Tempo limite da Graph API", errorCode: "timeout" }),
+    env: { MEMBER_JOURNEY_MAX_ATTEMPTS: "4", MEMBER_JOURNEY_RETRY_BASE_MINUTES: "15" },
+  });
+
+  await engine.processDue(1);
+  assert.equal(pool.state.status, "pending");
+  assert.equal(pool.state.attempts, 1);
+  assert.match(pool.updates.at(-1).sql, /make_interval\(mins => \$3::integer\)/);
+  assert.equal(pool.updates.at(-1).params[2], 15);
+
+  await engine.processDue(1);
+  assert.equal(pool.state.attempts, 2);
+  assert.equal(pool.updates.at(-1).params[2], 30);
+
+  await engine.processDue(1);
+  assert.equal(pool.state.attempts, 3);
+  assert.equal(pool.updates.at(-1).params[2], 60);
+
+  await engine.processDue(1);
+  assert.equal(pool.state.status, "failed");
+  assert.equal(pool.state.attempts, 4);
+  assert.doesNotMatch(pool.updates.at(-1).sql, /make_interval/);
+});
+
+test("journey: erro permanente marca failed sem reagendar", async () => {
+  const cases = [
+    [{ ok: false, error: "Telefone ou mensagem inválidos" }, /Número de WhatsApp inválido/],
+    [{ ok: false, errorCode: "190", error: "Invalid OAuth access token", httpStatus: 401 }, /Credenciais\/configuração WhatsApp inválidas/],
+    [{ ok: false, error: "Template não aprovado pela Meta" }, /Template de WhatsApp inválido ou rejeitado/],
+    [{ ok: false, reason: "opt_out", error: "Destinatário opt-out" }, /opt-out do WhatsApp/],
+  ];
+  for (const [failure, expected] of cases) {
+    const dueAt = new Date("2020-01-01T00:00:00Z");
+    const pool = journeyPool({ dueAt });
+    const engine = createJourneyEngine({ pool, whatsapp: journeyWhatsapp(failure), env: {} });
+    await engine.processDue(1);
+    assert.equal(pool.state.status, "failed");
+    assert.equal(pool.state.attempts, 1);
+    assert.equal(pool.state.dueAt, dueAt);
+    assert.match(pool.state.lastError, expected);
+    assert.doesNotMatch(pool.updates.at(-1).sql, /make_interval/);
+  }
+});
+
+test("journey: retryRun so repete execucoes failed", async () => {
+  const failed = journeyPool({ status: "failed", attempts: 4, lastError: "falha após 4 tentativas" });
+  const failedEngine = createJourneyEngine({ pool: failed, whatsapp: journeyWhatsapp({ ok: true }), env: {} });
+  assert.deepEqual(await failedEngine.retryRun(failed.state.id), { retried: 1 });
+  assert.equal(failed.state.status, "pending");
+  assert.equal(failed.state.attempts, 0);
+  assert.equal(failed.state.lastError, null);
+  assert.match(failed.updates.at(-1).sql, /due_at = NOW\(\)/);
+  assert.match(failed.updates.at(-1).sql, /attempts = 0/);
+  assert.match(failed.updates.at(-1).sql, /WHERE id = \$1 AND status = 'failed'/);
+
+  const pending = journeyPool();
+  const pendingEngine = createJourneyEngine({ pool: pending, whatsapp: journeyWhatsapp({ ok: true }), env: {} });
+  assert.deepEqual(await pendingEngine.retryRun(pending.state.id), { retried: 0 });
+  assert.equal(pending.state.status, "pending");
+  assert.equal(pending.state.attempts, 0);
+  assert.equal(pending.updates.length, 0);
 });
 
 test("wipay: so mapeia estados finais do callback", () => {

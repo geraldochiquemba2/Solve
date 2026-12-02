@@ -1,5 +1,7 @@
 # Auditoria de Preparação para Produção
 
+> **Arquivo (2026-11-25):** movido da raiz do repositório para `docs/archive/`. Documento point-in-time; não é a fonte de verdade técnica. Consultar [`../AUDIT_REPORT.md`](../AUDIT_REPORT.md).
+
 **Data:** 2026-10-30  
 **Estado:** plano completo de auditoria e resultados preliminares. A auditoria integral não foi concluída e não foram autorizadas alterações de código.  
 **Âmbito:** repositório `Solve/` no workspace local.
@@ -14,7 +16,7 @@ Este documento regista o plano integral das análises, evidências preliminares 
 
 ### Inventário e evidências lidas
 
-- Inventário versionado confirmado com `git ls-files`: **346 caminhos únicos**, incluindo configurações ocultas; exclui por definição `.git` e ficheiros locais não rastreados. O anexo [REPOSITORY_FILE_CLASSIFICATION.md](Solve/REPOSITORY_FILE_CLASSIFICATION.md) lista os caminhos com categoria predominante; a classificação não implica leitura linha a linha de todos.
+- Inventário versionado confirmado com `git ls-files`: **346 caminhos únicos**, incluindo configurações ocultas; exclui por definição `.git` e ficheiros locais não rastreados. O anexo [REPOSITORY_FILE_CLASSIFICATION.md](REPOSITORY_FILE_CLASSIFICATION.md) lista os caminhos com categoria predominante; a classificação não implica leitura linha a linha de todos.
 - Raiz e configuração: `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml` (inventariado, mas não auditado pacote a pacote nesta fase), `tsconfig.json`, `tsconfig.base.json`, `.env.example`, `.gitignore`, `.dockerignore`, `.npmrc`, `Dockerfile` e `render.yaml`.
 - Backend de produção Docker: `standalone-server/index.js`, `portal.js`, `whatsapp.js`, `automation.js`, `studio-integration.js`, `public/pay-widget.js`, manifesto e testes principais.
 - Backend TypeScript: manifestos de `apps/api` e `apps/web`, `apps/api/src/app.ts`, autenticação e rate limiting, testes de health e serviço Pay4All do frontend.

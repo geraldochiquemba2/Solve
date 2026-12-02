@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - prod
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Typecheck, testes e build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Instalar pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Instalar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Instalar dependências do workspace
+        run: pnpm install --frozen-lockfile
+
+      - name: Instalar dependências do runtime standalone
+        run: npm ci --prefix standalone-server
+
+      - name: Typecheck
+        run: pnpm run typecheck
+
+      - name: Testes do runtime standalone
+        run: pnpm run test:standalone
+
+      - name: Testes da API TypeScript
+        run: pnpm run test:api
+
+      - name: Build do frontend e da API
+        run: pnpm run build
+        env:
+          PORT: 5173
+          BASE_PATH: /

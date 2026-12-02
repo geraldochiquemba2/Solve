@@ -119,7 +119,7 @@ router.post("/promos/validate", rateLimit({ windowMs: 60_000, max: 60, keyFn: (r
 });
 
 // ─── GET /promos — lista com contagem de usos ativos ─────────────────────────
-router.get("/promos", authenticate, readRoles, async (req, res, next) => {
+router.get("/promos", authenticate, readRoles, async (_req, res, next) => {
   try {
     const promos = await db.select().from(promoCodesTable).orderBy(desc(promoCodesTable.createdAt));
     const counts = await db.execute(sql`

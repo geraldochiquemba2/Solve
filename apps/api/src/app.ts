@@ -5,12 +5,11 @@ import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { authenticate } from "./middlewares/auth";
-import { AppError, errorHandler, notFoundHandler } from "./middlewares/error";
+import { errorHandler, notFoundHandler } from "./middlewares/error";
 import { globalRateLimit, authRateLimit, webhookRateLimit } from "./middlewares/rate-limit";
 import { db } from "@workspace/db";
 import { paymentsTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
-import { ekwanzaClient } from "./lib/ekwanza";
 
 const app: Express = express();
 
@@ -190,7 +189,7 @@ app.use("/api", (req, res, next) => {
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-// Expiração de pendentes: 15min (cota Neon mensal). Override via EXPIRY_INTERVAL_MS.
+// Expiração de pendentes: 15min (limites do plano). Override via EXPIRY_INTERVAL_MS.
 const EXPIRY_INTERVAL_MS = Number(process.env.EXPIRY_INTERVAL_MS || 15 * 60 * 1000);
 setInterval(async () => {
   try {

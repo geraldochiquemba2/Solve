@@ -83,9 +83,6 @@ async function apiPost<T>(path: string, body?: unknown): Promise<T> {
 
 
 
-// Shared polling interval (30 seconds)
-const POLL_INTERVAL = 30000;
-
 // ─── Automations ─────────────────────────────────────────────────────────────
 export interface Automation {
   id: string;

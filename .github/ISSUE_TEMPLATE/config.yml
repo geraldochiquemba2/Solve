@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Segurança e vulnerabilidades
+    url: https://github.com/geraldochiquemba2/Solve/security/advisories/new
+    about: Reportar problemas de segurança de forma privada; não abrir issue pública.
+  - name: Documentação canónica
+    url: https://github.com/geraldochiquemba2/Solve/tree/main/docs
+    about: Consultar first antes de abrir uma issue.

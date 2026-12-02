@@ -1,5 +1,7 @@
 # Relatório de Auditoria e Limpeza do Repositório
 
+> **Arquivo (2026-11-25):** movido da raiz do repositório para `docs/archive/`. Documento point-in-time; não é a fonte de verdade técnica. Consultar [`../AUDIT_REPORT.md`](../AUDIT_REPORT.md).
+
 **Data:** 2026-10-30  
 **Estado:** relatório apenas. Não foram removidos ficheiros, alteradas dependências ou reorganizados diretórios.  
 **Repositório:** `Solve/`  
@@ -11,9 +13,9 @@ Foram enumerados **346 ficheiros versionados** com `git ls-files`. Não foram en
 
 Há três artefactos de ferramentas locais de desenvolvimento versionados que não são consumidos pelo produto e contêm contexto local/obsoleto. Foi também confirmada uma dependência direta sem import identificado (`react-router-dom`), enquanto a aplicação usa Wouter. Estes quatro itens são apenas candidatos para decisão futura, listados abaixo; não foram removidos porque o pedido atual é produzir o relatório sem alterar o código nem o pacote.
 
-A documentação técnica existente é extensa, mas há contradições verificáveis: `docs/repository-structure.md` declara 316 ficheiros; documentos de arquitetura, base de dados, workflows, segurança e deploy descrevem partes de OVG/catraca e configurações que não correspondem integralmente ao código/deploy atual. Não se propõe apagar esses documentos: precisam de atualização controlada, pois ainda contêm procedimentos e contexto histórico potencialmente úteis.
+A documentação técnica existente é extensa, mas há contradições verificáveis: `docs/archive/repository-structure.md` declara 316 ficheiros; documentos de arquitetura, base de dados, workflows, segurança e deploy descrevem partes de OVG/catraca e configurações que não correspondem integralmente ao código/deploy atual. Não se propõe apagar esses documentos: precisam de atualização controlada, pois ainda contêm procedimentos e contexto histórico potencialmente úteis.
 
-**Estado de entrega atual: NÃO APTO PARA ENTREGA FINAL.** A documentação conflituante, o fluxo de checkout Pay4All simulado, riscos de segurança já descritos em `PRODUCTION_READINESS_AUDIT.md` e validações incompletas impedem declarar o pacote pronto.
+**Estado de entrega atual: NÃO APTO PARA ENTREGA FINAL.** A documentação conflituante, o fluxo de checkout Pay4All simulado, riscos de segurança já descritos em `docs/archive/PRODUCTION_READINESS_AUDIT.md` e validações incompletas impedem declarar o pacote pronto.
 
 ## 2. Inventário e classificação
 
@@ -31,7 +33,7 @@ A documentação técnica existente é extensa, mas há contradições verificá
 | `.claude/` e `.impeccable/` | 3 | F: candidatos a remoção descritos em §3 |
 | **Total** | **346** | |
 
-A classificação é por área e função e não significa que cada um dos 346 ficheiros tenha sido lido linha a linha. O inventário caminho-a-caminho, com uma categoria predominante por caminho e notas para itens sensíveis/candidatos, está em [REPOSITORY_FILE_CLASSIFICATION.md](Solve/REPOSITORY_FILE_CLASSIFICATION.md). A contagem reconciliada é A=134, B=183, C=26, F=3; D=0 e E=0 ficheiros confirmados. As marcas G são adicionais e não entram como segunda categoria. Há configuração publicável específica do projeto e literais de credenciais antigas em documentação; os valores não são reproduzidos. Não foi comprovada nesta verificação a presença de uma service-role key ou de outra credencial de serviço ativa, mas também não foi executado scanner de segredos ou revisão do histórico Git. Ver §5 e §7.
+A classificação é por área e função e não significa que cada um dos 346 ficheiros tenha sido lido linha a linha. O inventário caminho-a-caminho, com uma categoria predominante por caminho e notas para itens sensíveis/candidatos, está em [REPOSITORY_FILE_CLASSIFICATION.md](REPOSITORY_FILE_CLASSIFICATION.md). A contagem reconciliada é A=134, B=183, C=26, F=3; D=0 e E=0 ficheiros confirmados. As marcas G são adicionais e não entram como segunda categoria. Há configuração publicável específica do projeto e literais de credenciais antigas em documentação; os valores não são reproduzidos. Não foi comprovada nesta verificação a presença de uma service-role key ou de outra credencial de serviço ativa, mas também não foi executado scanner de segredos ou revisão do histórico Git. Ver §5 e §7.
 
 ### Análises previstas para a classificação integral
 
@@ -82,7 +84,7 @@ Esta matriz é o plano de inspeção restante, não a afirmação de que todos e
 
 ## 5. Documentação e informação de ambiente
 
-1. `docs/repository-structure.md` informa 316 ficheiros e enumera scripts/árvores antigas; Git confirma 346 ficheiros atuais. Atualizar mapa, comandos e classificação antes do handover.
+1. `docs/archive/repository-structure.md` informa 316 ficheiros e enumera scripts/árvores antigas; Git confirma 346 ficheiros atuais. Atualizar mapa, comandos e classificação antes do handover.
 2. `docs/architecture.md`, `docs/database.md`, `docs/workflows.md` e parte de `docs/tecnica/*` contêm referências de OVG/catraca e schemas anteriores. A pesquisa no código atual encontrou resíduos históricos em migrations/bootstrap e comentários, mas não confirmou os handlers OVG descritos. Não remover migrations/scripts históricos sem decisão da operação.
 3. `docs/tecnica/06-DEPLOY-OPERACAO.md` inclui uma chave Supabase publicável específica do projeto. Embora uma chave `anon`/publishable não seja uma service-role secret, substituir o valor por nome de variável e instrução para obter no dashboard reduz exposição e acoplamento ao cliente. Não há evidência nesta inspeção de que essa chave conceda acesso privilegiado; confirmar as policies/RLS no projeto antes da entrega.
 4. `docs/tecnica/10-SEGURANCA.md` conserva valores antigos de credenciais default como exemplos de risco. Generalizar os literais para evitar reutilização acidental; confirmar rotação e histórico Git com o proprietário. Valores reais não são repetidos neste relatório.
@@ -124,6 +126,6 @@ Esta matriz é o plano de inspeção restante, não a afirmação de que todos e
 - Checkout Pay4All permanece mockado; credenciais/contrato do fornecedor são necessários para implementar pagamento real.
 - A auditoria de secrets/histórico, análise de dependências e confirmação de dados pessoais ainda estão pendentes.
 - Não há CI versionado localizado nem prova de backup restaurável/rollback automatizado.
-- A limpeza não corrige os achados de segurança e produção constantes em `PRODUCTION_READINESS_AUDIT.md`.
+- A limpeza não corrige os achados de segurança e produção constantes em `docs/archive/PRODUCTION_READINESS_AUDIT.md`.
 
 **Conclusão:** este documento é uma auditoria e proposta, não uma limpeza executada. Os quatro candidatos permanecem no repositório e nenhuma dependência foi removida. A classificação individual completa, validação de dependências e gates pós-limpeza estão pendentes. O repositório continua **NÃO APTO PARA ENTREGA FINAL** até as discrepâncias documentais, riscos de produção e verificações acima serem tratados. Nenhum deploy é recomendado.

@@ -1,4 +1,4 @@
-// Índices anti-cota Neon — aplicados UMA vez na BD nova (fase Cademi-CRM).
+// Índices para reduzir full-scans — aplicados UMA vez na BD (fase Cademi-CRM).
 // Sem índices, cada polling (EXPIRY/AUTO-SYNC/sync Cademi) faz full-scan = queima transferência.
 // Uso:  DATABASE_URL="<nova-url>" node packages/db/add-indexes.cjs
 const { Client } = require('pg');

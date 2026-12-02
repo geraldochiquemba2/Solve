@@ -1,6 +1,3 @@
-import crypto from "node:crypto";
-import { logger } from "./logger";
-
 // Credenciais do WhatsApp - configurar no .env
 // Formatos suportados:
 // - API Oficial Meta (Graph API): requiere Business Manager + Phone Number ID
@@ -10,7 +7,6 @@ import { logger } from "./logger";
 const WHATSAPP_API_URL = process.env.WHATSAPP_API_URL || "https://graph.facebook.com/v17.0";
 const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN || "";
 const WHATSAPP_PHONE_NUMBER_ID = process.env.WHATSAPP_PHONE_NUMBER_ID || "";
-const WHATSAPP_API_KEY = process.env.WHATSAPP_API_KEY || ""; // Para BSPs/tailwind
 
 // Nome comercial apresentado nas mensagens e na UI (display name registado na Meta: SAMORAFIT)
 export const WHATSAPP_DISPLAY_NAME = process.env.WHATSAPP_DISPLAY_NAME || "SAMORAFIT";
@@ -19,28 +15,19 @@ class WhatsAppClient {
   private baseUrl: string;
   private token: string;
   private phoneNumberId: string;
-  private apiKey: string;
 
   constructor() {
     this.baseUrl = WHATSAPP_API_URL;
     this.token = WHATSAPP_TOKEN;
     this.phoneNumberId = WHATSAPP_PHONE_NUMBER_ID;
-    this.apiKey = WHATSAPP_API_KEY;
   }
 
   // Enviar mensagem de texto simples
   async sendText(
-    to: string,
+    _to: string,
     text: string,
-    previewUrl?: boolean
+    _previewUrl?: boolean
   ): Promise<any> {
-    const params = new URLSearchParams({
-      messaging_product: "whatsapp",
-      to,
-      body: text,
-      ...(previewUrl !== undefined && { preview_url: previewUrl.toString() }),
-    });
-
     const url = `${this.baseUrl}/${this.phoneNumberId}/messages`;
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
@@ -143,15 +130,14 @@ class WhatsAppClient {
   }
 
   // Função para inicializar com credenciais reais
-  configure(options: { token?: string; phoneNumberId?: string; apiKey?: string }) {
+  configure(options: { token?: string; phoneNumberId?: string }) {
     if (options.token) this.token = options.token;
     if (options.phoneNumberId) this.phoneNumberId = options.phoneNumberId;
-    if (options.apiKey) this.apiKey = options.apiKey;
   }
 }
 
 export class WhatsAppError extends Error {
-  constructor(message: string, status?: number) {
+  constructor(message: string, _status?: number) {
     super(message);
     this.name = "WhatsAppError";
   }

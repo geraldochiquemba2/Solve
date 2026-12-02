@@ -8,4 +8,3 @@ dist
 *.local
 npm-debug.log
 docs/
-.gitignore.bak-pre-reorg

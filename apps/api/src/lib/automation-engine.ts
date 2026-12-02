@@ -3,8 +3,6 @@ import {
   automationsTable,
   auditLogsTable,
   customersTable,
-  leadsTable,
-  paymentsTable,
 } from "@workspace/db/schema";
 import { eq, and } from "drizzle-orm";
 import { logger } from "./logger";
@@ -269,7 +267,6 @@ async function handleSyncToCademi(
   params: Record<string, unknown>,
   context: AutomationContext,
 ): Promise<void> {
-  const { cademi } = await import("./cademi");
   const customerId = (params.customerId as string) || (context.data.customerId as string);
 
   if (!customerId) {
@@ -291,7 +288,7 @@ async function handleSyncToCademi(
 
 export async function testAutomation(
   automationId: string,
-  testData?: Record<string, unknown>,
+  _testData?: Record<string, unknown>,
 ): Promise<{ success: boolean; message: string }> {
   const automation = await db.query.automationsTable.findFirst({
     where: eq(automationsTable.id, automationId),
@@ -300,13 +297,6 @@ export async function testAutomation(
   if (!automation) {
     throw new Error("Automation not found");
   }
-
-  const mockData = testData || {
-    customerId: "test-customer-id",
-    paymentId: "test-payment-id",
-    amount: 10000,
-    timestamp: new Date().toISOString(),
-  };
 
   try {
     const actions = parseActions(automation.action);

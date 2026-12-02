@@ -1,20 +1,16 @@
 # WhatsApp — estado e o que falta
 
-## Hoje
-- No CRM: cartão "WhatsApp · SamoraFit" em Integrações (estado `inativo` —
-  o servidor de produção ainda não tem rotas WhatsApp).
-- Código parcial só no `api-server` TS (não vai a produção): `send-text`,
-  `send-template`, webhook recetor, `lib/whatsapp.ts`.
-- Marca pronta: `WHATSAPP_DISPLAY_NAME=SAMORAFIT`.
-- Guia de registo Meta entregue ao cliente em
-  `Desktop/WhatsApp-SamoraFit-Instrucoes.txt` (2 formas: migrar número ou novo).
+> Documento histórico atualizado em 2026-11-25. Fonte canónica: [`../architecture.md`](../architecture.md) e `render.yaml`.
 
-## Falta (quando chegarem as credenciais Meta)
-1. `WHATSAPP_TOKEN` (sistema), `WHATSAPP_PHONE_NUMBER_ID`, verify token.
-2. Portar para `standalone-server`: health, send-text/template, webhook
-   GET (verificação) + POST, tabela `whatsapp_messages`.
-3. Display name `SamoraFit` no perfil Meta.
-4. Template(s) aprovado(s) + envio automático ao gerar cobrança.
+## Hoje
+- Produção (`standalone-server/index.js` + `whatsapp.js`) já expõe health, envio de texto/template, verificação GET do webhook e webhook POST, com idempotência e tabela `whatsapp_messages`.
+- `render.yaml` configura `WHATSAPP_API_VERSION=v23.0`, verify token, app secret, WABA e template OTP; sem credenciais o health reporta `nao_configurado`.
+- A API TypeScript paralela mantém `lib/whatsapp.ts` com default `v17.0`; não é o runtime usado pelo Docker.
+- Marca configurada: `WHATSAPP_DISPLAY_NAME=SamoraFit Studio`.
+
+## Pendente
+1. Credenciais Meta reais em produção (`WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, verify token e app secret).
+2. Template(s) aprovado(s) e `WHATSAPP_OTP_TEMPLATE` para OTP.
 
 ## SMS (canal separado)
 SMS verdadeiro exige outro provedor (Vonage/Africa's Talking/agregador local)

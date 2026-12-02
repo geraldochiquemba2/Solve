@@ -11,7 +11,7 @@ echo   2. A criar tunel Cloudflare...
 echo ============================================
 echo.
 echo   COPIA O URL QUE APARECE EM BAIXO:
-echo   (precisas dele para o PC da catraca)
+echo   (partilha este URL com a equipa de operacoes)
 echo.
 where cloudflared >nul 2>nul
 if %errorlevel%==0 (

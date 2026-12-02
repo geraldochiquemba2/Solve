@@ -12,7 +12,7 @@ export class AppError extends Error {
   }
 }
 
-export function errorHandler(err: Error, req: Request, res: Response, _next: NextFunction) {
+export function errorHandler(err: Error, _req: Request, res: Response, _next: NextFunction) {
   if (err instanceof AppError) {
     logger.warn({ err: err.message, code: err.code }, "Application error");
     return res.status(err.statusCode).json({

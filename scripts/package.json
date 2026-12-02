@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "push-schema": "node ./push-schema.mjs",
-    "backup-neon": "node ./backup-neon.mjs",
+    "backup-db": "node ./backup-database.mjs",
     "bootstrap-db": "node ./bootstrap-db.mjs",
     "import-leads": "node ./import-leads.mjs",
     "configure-automation": "node ./configure-automation.mjs",
