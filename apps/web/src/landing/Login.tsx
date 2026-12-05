@@ -1,6 +1,6 @@
-import { useState, useId } from 'react'
+import { useState, useId, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Eye, EyeOff, Mail, Lock, ArrowRight, X } from 'lucide-react'
+import { Eye, EyeOff, Mail, Lock, ArrowRight, X, Download } from 'lucide-react'
 import { useAuth } from './context/AuthContext'
 import { useLocation } from 'wouter'
 import { useTheme } from './context/ThemeContext'
@@ -13,6 +13,25 @@ export default function Login() {
   const [showPass, setShowPass] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [installPrompt, setInstallPrompt] = useState<any>(null)
+  const [showInstall, setShowInstall] = useState(true)
+  const [isIos] = useState(() => /iphone|ipad|ipod/i.test(navigator.userAgent))
+  const [isStandalone] = useState(() => window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone)
+
+  useEffect(() => {
+    const handler = (e: any) => { e.preventDefault(); setInstallPrompt(e); }
+    window.addEventListener('beforeinstallprompt', handler)
+    return () => window.removeEventListener('beforeinstallprompt', handler)
+  }, [])
+
+  const handleInstall = async () => {
+    if (installPrompt) {
+      installPrompt.prompt()
+      await installPrompt.userChoice?.catch(() => {})
+      setInstallPrompt(null)
+      setShowInstall(false)
+    }
+  }
 
   // Login fields
   const [loginIdentifier, setLoginIdentifier] = useState('')
@@ -43,6 +62,21 @@ export default function Login() {
         transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
         className="w-full max-w-[340px]"
       >
+        {!isStandalone && showInstall && (
+          <div className="mb-3 rounded-[7px] px-4 py-3 flex items-start gap-3" style={{ backgroundColor: isDark ? 'rgba(4,34,81,0.35)' : '#eef3fb', border: `1px solid ${isDark ? 'rgba(255,255,255,0.12)' : '#c9d8ee'}` }}>
+            <div className="mt-0.5" style={{ color: '#1b5fbf' }}><Download size={18} /></div>
+            <div className="flex-1 min-w-0">
+              <div className="text-[13px] font-bold" style={{ color: textPrimary }}>Instalar a app Bruno Samora</div>
+              <div className="text-[11px] mt-0.5" style={{ color: textMuted }}>
+                {isIos ? 'No Safari: toque em Partilhar e depois “Adicionar ao ecrã principal”.' : 'Instale para aceder mais rápido, como uma app.'}
+              </div>
+              {!isIos && installPrompt && (
+                <button type="button" onClick={handleInstall} className="mt-2 h-8 px-3 text-[12px] font-bold text-white rounded-[6px]" style={{ backgroundColor: '#042251' }}>Instalar</button>
+              )}
+            </div>
+            <button type="button" aria-label="Fechar" onClick={() => setShowInstall(false)} style={{ color: textMuted }}><X size={14} /></button>
+          </div>
+        )}
         {/* Card */}
         <div className="rounded-[7px] overflow-hidden shadow-[0_16px_40px_rgba(0,0,0,0.10)]" style={{ backgroundColor: cardBg, border: `1px solid ${borderColor}` }}>
 
