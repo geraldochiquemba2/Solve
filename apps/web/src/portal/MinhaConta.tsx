@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'wouter';
-import { Zap, Copy, Check, RefreshCw, ReceiptText, WalletCards, Smartphone } from 'lucide-react';
+import { Zap, Copy, Check, RefreshCw, ReceiptText, WalletCards } from 'lucide-react';
 import {
   getMinhaConta,
   listPagamentos,
@@ -10,8 +10,6 @@ import {
 } from './api';
 import { randomId } from '@/lib/random';
 import { validatePromoCode, type PromoValidation } from '@/hooks/use-api';
-
-const CADEMI_URL = (import.meta as any).env?.VITE_CADEMI_APP_URL || 'https://brunosamora.cademi.com.br';
 
 const money = (n: number) =>
   new Intl.NumberFormat('pt-AO', { style: 'currency', currency: 'AOA', maximumFractionDigits: 0 }).format(n || 0);
@@ -245,28 +243,11 @@ export default function MinhaConta() {
         {payMsg && <div style={{ fontSize: '.76rem' }}>{payMsg}</div>}
       </div>
 
-      <section className="card" style={{ padding: '1.1rem', display: 'grid', gap: '.7rem' }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '.7rem' }}>
-          <div style={{ width: 38, height: 38, borderRadius: 10, display: 'grid', placeItems: 'center', background: 'hsl(var(--primary) / .12)', color: 'hsl(var(--primary))', flexShrink: 0 }}>
-            <Smartphone size={18} />
-          </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 800, fontSize: '.9rem' }}>App SamoraFit Workout</div>
-            <p className="section-note" style={{ marginTop: '.2rem' }}>
-              Instala a app no telemóvel: abre o link e usa “Adicionar ao ecrã inicial” (Safari no iPhone / Chrome no Android).
-            </p>
-          </div>
-        </div>
-        <a className="btn-primary" href={CADEMI_URL} target="_blank" rel="noopener noreferrer" data-testid="link-cademi-app" style={{ justifyContent: 'center' }}>
-          <Smartphone size={14} /> Instalar / abrir app
-        </a>
-      </section>
-
       <section className="card" style={{ padding: '1.1rem' }}>
         <div className="section-header">
           <div>
-            <h2 className="section-title">Hist��rico recente</h2>
-            <p className="section-note">�sltimos 5 movimentos</p>
+            <h2 className="section-title">Histórico recente</h2>
+            <p className="section-note">Últimos 5 movimentos</p>
           </div>
           <Link href="/conta/pagamentos" className="btn-quiet"><ReceiptText size={14} /> Ver tudo</Link>
         </div>

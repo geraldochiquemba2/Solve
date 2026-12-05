@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
-import { Phone, MessageCircle, ArrowLeft, RefreshCw, Smartphone } from 'lucide-react';
+import { Phone, MessageCircle, ArrowLeft, RefreshCw } from 'lucide-react';
 import {
   requestOtp,
   verifyOtp,
@@ -11,7 +11,6 @@ import {
 } from './api';
 
 const OTP_TIMEOUT_S = 5 * 60;
-const CADEMI_URL = (import.meta as any).env?.VITE_CADEMI_APP_URL || 'https://brunosamora.cademi.com.br';
 
 function formatTimer(s: number) {
   const m = Math.floor(s / 60);
@@ -123,9 +122,6 @@ export default function ContaLogin() {
             <button className="btn-primary" data-testid="button-portal-send-otp" onClick={sendOtp} disabled={loading} style={{ width: '100%' }}>
               <MessageCircle size={15} /> {loading ? 'A enviar…' : 'Enviar código WhatsApp'}
             </button>
-            <a href={CADEMI_URL} target="_blank" rel="noopener noreferrer" data-testid="link-cademi-app-login" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '.4rem', fontSize: '.74rem', color: 'hsl(var(--primary))', fontWeight: 600 }}>
-              <Smartphone size={14} /> Instalar / abrir app SamoraFit Workout
-            </a>
             <a href="/login" style={{ textAlign: 'center', fontSize: '.74rem', color: 'hsl(var(--muted-foreground))' }}>
               És staff? Entra aqui
             </a>
