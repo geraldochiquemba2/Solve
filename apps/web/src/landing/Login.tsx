@@ -1,10 +1,12 @@
 import { useState, useId } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Eye, EyeOff, Mail, Lock, ArrowRight, X } from 'lucide-react'
+import { Eye, EyeOff, Mail, Lock, ArrowRight, X, Smartphone } from 'lucide-react'
 import { useAuth } from './context/AuthContext'
 import { useLocation } from 'wouter'
 import { useTheme } from './context/ThemeContext'
 import { solveAtivo } from '@/lib/marca'
+
+const CADEMI_URL = (import.meta as any).env?.VITE_CADEMI_APP_URL || 'https://brunosamora.cademi.com.br'
 
 export default function Login() {
   const { login } = useAuth()
@@ -116,6 +118,17 @@ export default function Login() {
                 <SubmitBtn loading={loading}>Entrar na Conta</SubmitBtn>
               </motion.form>
             </AnimatePresence>
+
+            <a
+              href={CADEMI_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="link-cademi-app-login"
+              className="mt-4 w-full h-11 flex items-center justify-center gap-2 font-heading font-bold text-[13px] rounded-[7px] transition-all"
+              style={{ border: `1px solid ${borderColor}`, color: textPrimary, backgroundColor: inputBg }}
+            >
+              <Smartphone size={15} /> Instalar / abrir app SamoraFit Workout
+            </a>
           </div>
         </div>
       </motion.div>
