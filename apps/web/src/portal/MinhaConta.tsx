@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'wouter';
-import { Zap, Copy, Check, RefreshCw, ReceiptText, WalletCards } from 'lucide-react';
+import { Zap, Copy, Check, RefreshCw, ReceiptText, WalletCards, Download, X } from 'lucide-react';
 import {
   getMinhaConta,
   listPagamentos,
@@ -65,6 +65,23 @@ export default function MinhaConta() {
   const [promo, setPromo] = useState('');
   const [promoRes, setPromoRes] = useState<PromoValidation | null>(null);
   const [promoCheck, setPromoCheck] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState<any>(null);
+  const [showInstall, setShowInstall] = useState(true);
+  const [isIos] = useState(() => /iphone|ipad|ipod/i.test(navigator.userAgent));
+  const [isStandalone] = useState(() => window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone);
+
+  useEffect(() => {
+    const handler = (e: any) => { e.preventDefault(); setInstallPrompt(e); };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
+  const handleInstall = async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    await installPrompt.userChoice?.catch(() => {});
+    setInstallPrompt(null);
+    setShowInstall(false);
+  };
 
 
   const load = async () => {
@@ -234,13 +251,26 @@ export default function MinhaConta() {
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '.5rem' }}>
           <button className="btn-primary" data-testid="button-portal-pay-express" onClick={() => doPagar('express')} disabled={paying || !nextAmount}>
-            <Zap size={14} /> {paying ? 'A processar…' : 'Pagar Express'}
+            <Zap size={14} /> {paying ? 'A processar�?�' : 'Pagar Express'}
           </button>
           <button className="btn-secondary" data-testid="button-portal-pay-ref" onClick={() => doPagar('referencia')} disabled={paying || !nextAmount}>
-            <WalletCards size={14} /> Gerar Referência
+            <WalletCards size={14} /> Gerar ReferǦncia
           </button>
         </div>
         {payMsg && <div style={{ fontSize: '.76rem' }}>{payMsg}</div>}
+        {!isStandalone && showInstall && (
+          <div style={{ marginTop: '.2rem', padding: '.75rem .85rem', borderRadius: '.6rem', display: 'flex', alignItems: 'flex-start', gap: '.65rem', border: '1px solid hsl(var(--primary) / .22)', background: 'hsl(var(--primary) / .06)' }}>
+            <div style={{ width: 32, height: 32, borderRadius: 9, display: 'grid', placeItems: 'center', background: 'hsl(var(--primary))', color: 'white', flexShrink: 0 }}><Download size={15} /></div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: 800, fontSize: '.8rem' }}>Instalar a app Bruno Samora</div>
+              <div className="section-note" style={{ marginTop: '.15rem' }}>
+                {isIos ? 'No Safari: toque em Partilhar e depois “Adicionar ao ecrã principal”.' : 'Instale para aceder mais rápido, como uma app.'}
+              </div>
+              {!isIos && installPrompt && <button className="btn-primary" onClick={handleInstall} style={{ marginTop: '.45rem', padding: '.35rem .7rem', fontSize: '.74rem' }}>Instalar</button>}
+            </div>
+            <button className="btn-quiet" aria-label="Fechar" onClick={() => setShowInstall(false)}><X size={14} /></button>
+          </div>
+        )}
       </div>
 
       <section className="card" style={{ padding: '1.1rem' }}>
