@@ -67,7 +67,6 @@ export default function MinhaConta() {
   const [promoCheck, setPromoCheck] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<any>(null);
   const [showInstall, setShowInstall] = useState(true);
-  const [installTip, setInstallTip] = useState(false);
   const [isIos] = useState(() => /iphone|ipad|ipod/i.test(navigator.userAgent));
   const [isStandalone] = useState(() => window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone);
 
@@ -77,7 +76,7 @@ export default function MinhaConta() {
     return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
   const handleInstall = async () => {
-    if (!installPrompt) { setInstallTip(true); return; }
+    if (!installPrompt) return;
     installPrompt.prompt();
     await installPrompt.userChoice?.catch(() => {});
     setInstallPrompt(null);
@@ -267,12 +266,7 @@ export default function MinhaConta() {
               <div className="section-note" style={{ marginTop: '.15rem' }}>
                 {isIos ? 'No Safari: toque em Partilhar e depois “Adicionar ao ecrã principal”.' : 'Instale para aceder mais rápido, como uma app.'}
               </div>
-              {!isIos && (
-                <button className="btn-primary" onClick={handleInstall} style={{ marginTop: '.45rem', padding: '.35rem .7rem', fontSize: '.74rem' }}>Instalar app</button>
-              )}
-              {installTip && !isIos && !installPrompt && (
-                <div className="section-note" style={{ marginTop: '.35rem' }}>No Chrome: menu ⋮ → “Instalar app” / “Adicionar ao ecrã principal”.</div>
-              )}
+              {!isIos && installPrompt && <button className="btn-primary" onClick={handleInstall} style={{ marginTop: '.45rem', padding: '.35rem .7rem', fontSize: '.74rem' }}>Instalar</button>}
             </div>
             <button className="btn-quiet" aria-label="Fechar" onClick={() => setShowInstall(false)}><X size={14} /></button>
           </div>
